@@ -1,0 +1,1305 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
+    <title>Панель оператора</title>
+    <script src="./libs/jspdf.umd.min.js"></script>
+    <style>
+        :root {
+            --font-size-base: 15px;
+            --color-dark: #1e2a3a;
+            --color-accent: #2c3e5a;
+            --color-bg: #f0f2f5;
+            --color-white: #fff;
+            --color-border: #d0d5dd;
+            --color-danger: #B33A3A;
+            --color-danger-hover: #8E2F2F;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html { font-size: var(--font-size-base); }
+        body {
+            font-family: 'Inter', 'Roboto', 'Segoe UI', sans-serif;
+            background: var(--color-bg); color: #1e1e1e;
+            display: flex; flex-direction: column; height: 100vh; overflow: hidden;
+        }
+        .header {
+            background: var(--color-dark); color: white; padding: 8px 16px;
+            display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex-shrink: 0; z-index: 20;
+            min-height: 44px;
+        }
+        .header-left { display: flex; align-items: center; gap: 8px; }
+        .header-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+        .icon-btn {
+            background: none; border: none; color: white; font-size: 1.3rem; cursor: pointer;
+            padding: 4px 8px; border-radius: 4px; transition: background 0.2s; line-height: 1;
+        }
+        .icon-btn:hover { background: rgba(255,255,255,0.1); }
+        .info-icon-btn {
+            background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.3);
+            width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+            font-weight: bold; font-size: 0.9rem; cursor: pointer; transition: 0.2s;
+        }
+        .info-icon-btn:hover { background: rgba(255,255,255,0.25); }
+        .company-name {
+            font-size: 1.1rem; font-weight: 600; letter-spacing: 0.3px; white-space: nowrap;
+            margin-right: auto;
+        }
+        .header-info { width: 100%; font-size: 0.8rem; opacity: 0.9; text-align: center; }
+        .main-layout { display: flex; flex: 1; overflow: hidden; position: relative; }
+        .sidebar {
+            width: 240px; background: #f7f8fa; border-right: 1px solid var(--color-border);
+            overflow-y: auto; padding: 8px 0; transition: transform 0.3s;
+            transform: translateX(-100%); position: absolute; top: 0; bottom: 0; left: 0; z-index: 15;
+        }
+        .sidebar.open { transform: translateX(0); }
+        .sidebar-item {
+            padding: 12px 16px; cursor: pointer; font-size: 0.9rem; font-weight: 500;
+            border-left: 3px solid transparent; transition: background 0.2s;
+        }
+        .sidebar-item:hover { background: #e9edf4; }
+        .sidebar-item.active { background: #dfe6f2; border-left-color: var(--color-accent); color: var(--color-accent); }
+        .content {
+            flex: 1; padding: 16px 16px 60px; overflow-y: auto; background: white; width: 100%;
+        }
+        .module-container { display: none; }
+        .module-container.active { display: block; }
+
+        .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; margin-top: 12px; }
+        .tile {
+            background: #f7f8fa; border: 1px solid var(--color-border); border-radius: 8px;
+            padding: 16px 12px; text-align: center; cursor: pointer; transition: 0.2s; font-size: 0.85rem;
+        }
+        .tile:hover { background: #eef1f6; border-color: var(--color-accent); }
+        .tile .tile-title { font-weight: 500; color: var(--color-dark); }
+        .action-form { max-width: 100%; margin-top: 12px; }
+        .action-form h2 { margin-bottom: 10px; font-weight: 500; font-size: 1rem; color: var(--color-dark); }
+        .form-row { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
+        .form-row .field { flex: 1; min-width: 110px; }
+        .form-row label { display: block; font-size: 0.75rem; color: #555; margin-bottom: 3px; }
+        .action-form select, .action-form input[type="text"], .action-form input[type="time"],
+        .action-form input[type="number"], .action-form textarea {
+            width: 100%; padding: 7px 8px; border: 1px solid var(--color-border); border-radius: 6px;
+            font-size: 0.85rem; background: white;
+        }
+        .toggle-custom { display: inline-block; margin-top: 6px; font-size: 0.8rem; cursor: pointer; color: var(--color-accent); }
+        .btn { background: var(--color-accent); color: white; border: none; padding: 9px 16px; border-radius: 6px; font-size: 0.85rem; cursor: pointer; transition: 0.2s; white-space: nowrap; }
+        .btn:hover { background: #3A4F7A; }
+        .btn-outline { background: white; color: var(--color-accent); border: 1px solid var(--color-accent); }
+        .btn-outline:hover { background: #f0f4fc; }
+        .btn-danger { background: var(--color-danger); color: white; border: none; }
+        .btn-danger:hover { background: var(--color-danger-hover); }
+        .btn-sm { padding: 5px 10px; font-size: 0.75rem; }
+        .ref-tabs { display: flex; gap: 0; margin-bottom: 10px; }
+        .ref-tab {
+            padding: 6px 14px; background: #eef1f6; border: 1px solid var(--color-border);
+            cursor: pointer; font-size: 0.8rem; border-radius: 6px 6px 0 0;
+        }
+        .ref-tab.active { background: white; border-bottom-color: white; font-weight: 500; }
+        .docs-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.8rem; }
+        .docs-table th, .docs-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--color-border); }
+        .docs-table th { background: #f7f8fa; font-weight: 500; }
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.4);
+            display: flex; align-items: center; justify-content: center; z-index: 100;
+        }
+        .modal {
+            background: white; padding: 16px; border-radius: 12px; width: 90vw; max-width: 650px;
+            max-height: 85vh; overflow-y: auto;
+        }
+        .footer {
+            position: fixed; bottom: 0; left: 0; width: 100%; background: white;
+            border-top: 1px solid var(--color-border); padding: 6px 16px;
+            display: flex; justify-content: flex-end; z-index: 30;
+        }
+        .toast {
+            position: fixed; bottom: 70px; right: 16px; background: #333; color: white;
+            padding: 8px 16px; border-radius: 6px; opacity: 0.9; z-index: 200; font-size: 0.85rem;
+        }
+        .badge { display: inline-block; padding: 3px 8px; border-radius: 20px; font-size: 0.7rem; font-weight: 500; }
+        .badge-success { background: #E6F4EC; color: #0B6138; }
+        .badge-warning { background: #FFF8E1; color: #B8860B; }
+        .badge-danger  { background: #FDECEC; color: #B33A3A; }
+        .badge-info    { background: #E3F2FD; color: var(--color-accent); }
+        .list-item {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 10px 12px; border-bottom: 1px solid var(--color-border); cursor: pointer;
+        }
+        .list-item:last-child { border-bottom: none; }
+        .list-item:hover { background: #f9fafb; }
+        .timestamp { font-size: 0.75rem; color: #555; }
+        .compare-table { width: 100%; border-collapse: collapse; font-size: 0.8rem; margin-top: 6px; }
+        .compare-table th, .compare-table td { padding: 5px; text-align: center; border-bottom: 1px solid var(--color-border); }
+        .compare-table th { background: #F0F6FF; color: var(--color-dark); font-weight: 500; }
+        .delta-positive { color: #0B6138; }
+        .delta-negative { color: #B33A3A; }
+    </style>
+    <style>
+        #calculatorContainer { --calc-font: 'Inter', 'Segoe UI', sans-serif; font-family: var(--calc-font); }
+        #calculatorContainer .calcs-header { background: linear-gradient(135deg, #1e2a3a 0%, #2c3e5a 100%); color: white; padding: 20px; }
+        #calculatorContainer .calcs-header h1 { font-size: 1.5rem; font-weight: 700; }
+        #calculatorContainer .calcs-header .header-sub { font-size: 0.75rem; opacity: 0.8; margin-top: 6px; }
+        #calculatorContainer .calcs-container { max-width: 1000px; margin: 0 auto; padding: 16px; }
+        #calculatorContainer .calculators-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px; margin-bottom: 20px; }
+        #calculatorContainer .calc-card { background: white; border-radius: 24px; padding: 20px; cursor: grab; transition: all 0.2s; box-shadow: 0 2px 8px rgba(0,0,0,0.04); border: 1px solid #e2e8f0; user-select: none; }
+        #calculatorContainer .calc-card:active { cursor: grabbing; }
+        #calculatorContainer .calc-card.dragging { opacity: 0.4; }
+        #calculatorContainer .calc-card.drag-over { border: 2px dashed #3b82f6; background: #eff6ff; }
+        #calculatorContainer .calc-card:hover { transform: translateY(-4px); box-shadow: 0 12px 20px rgba(0,0,0,0.1); border-color: #3b82f6; }
+        #calculatorContainer .calc-title { font-size: 1.2rem; font-weight: 700; margin-bottom: 8px; pointer-events: none; }
+        #calculatorContainer .calc-desc { font-size: 0.85rem; color: #64748b; pointer-events: none; }
+        #calculatorContainer .calcs-page { display: none; }
+        #calculatorContainer .calcs-page.active { display: block; }
+        #calculatorContainer .back-btn-calc {
+            background: rgba(255,255,255,0.2); border: none; padding: 8px 16px; border-radius: 40px;
+            color: white; font-size: 0.85rem; font-weight: 600; cursor: pointer;
+            display: inline-flex; align-items: center; gap: 6px; margin-bottom: 16px;
+        }
+        #calculatorContainer .card { background: white; border-radius: 24px; padding: 20px; margin-bottom: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.04); }
+        #calculatorContainer .card-title { font-size: 1.2rem; font-weight: 700; margin-bottom: 16px; border-left: 4px solid #3b82f6; padding-left: 12px; display: flex; justify-content: space-between; flex-wrap: wrap; }
+        #calculatorContainer .input-group { margin-bottom: 16px; }
+        #calculatorContainer .input-group label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 6px; color: #334155; }
+        #calculatorContainer .input-group input, #calculatorContainer .input-group select { width: 100%; padding: 12px 16px; border: 1.5px solid #e2e8f0; border-radius: 60px; font-size: 1rem; background: #fafcff; }
+        #calculatorContainer .input-group input:focus, #calculatorContainer .input-group select:focus { outline: none; border-color: #3b82f6; }
+        #calculatorContainer .btn { border: none; padding: 12px 24px; border-radius: 60px; font-size: 1rem; font-weight: 600; cursor: pointer; transition: all 0.2s; }
+        #calculatorContainer .btn-primary { background: #1e3a8a; color: white; width: 100%; }
+        #calculatorContainer .btn-primary:hover { background: #1e40af; transform: scale(0.98); }
+        #calculatorContainer .btn-share { background: #10b981; color: white; margin-top: 12px; width: 100%; }
+        #calculatorContainer .btn-outline { background: white; color: #1e293b; border: 1.5px solid #cbd5e1; padding: 10px 16px; border-radius: 40px; cursor: pointer; }
+        #calculatorContainer .btn-export { background: #f59e0b; color: white; width: 100%; margin-top: 8px; }
+        #calculatorContainer .btn-import { background: #8b5cf6; color: white; width: 100%; margin-top: 8px; }
+        #calculatorContainer .results-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 20px 0; }
+        #calculatorContainer .result-card { background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%); border-radius: 20px; padding: 16px; text-align: center; }
+        #calculatorContainer .result-value { font-size: 2rem; font-weight: 800; color: #0f172a; margin: 8px 0; }
+        #calculatorContainer .result-box { background: #f8fafc; border-radius: 16px; padding: 20px; margin-top: 20px; border: 1px solid #e2e8f0; font-size: 0.9rem; line-height: 1.6; white-space: pre-wrap; }
+        #calculatorContainer .detail-row { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #e2e8f0; font-size: 0.85rem; }
+        #calculatorContainer .history-item { background: #f8fafc; border-radius: 16px; padding: 12px; margin-bottom: 8px; cursor: pointer; border-left: 3px solid #3b82f6; }
+        #calculatorContainer .history-item:hover { background: #e2e8f0; }
+        #calculatorContainer .clear-btn { background: none; border: none; color: #ef4444; font-size: 0.75rem; cursor: pointer; }
+        #calculatorContainer .readonly-field { background: #f8fafc; padding: 14px 16px; border-radius: 20px; border: 1px dashed #94a3b8; margin-bottom: 8px; }
+        #calculatorContainer .flex-row { display: flex; gap: 12px; flex-wrap: wrap; }
+        #calculatorContainer .hidden { display: none !important; }
+        #calculatorContainer .tab-bar { display: flex; gap: 8px; margin-bottom: 20px; border-bottom: 2px solid #e2e8f0; flex-wrap: wrap; }
+        #calculatorContainer .tab { padding: 10px 16px; cursor: pointer; font-weight: 600; color: #64748b; border-bottom: 2px solid transparent; margin-bottom: -2px; }
+        #calculatorContainer .tab.active { color: #1e3a8a; border-bottom-color: #1e3a8a; }
+        #calculatorContainer .tab-pane { display: none; }
+        #calculatorContainer .tab-pane.active { display: block; }
+        #calculatorContainer .warning { background: #fff3cd; border-left: 4px solid #ffc107; padding: 12px 15px; border-radius: 8px; margin-top: 15px; font-size: 0.85rem; color: #856404; }
+        #calculatorContainer .safety-box { background: #fee2e2; border-left: 4px solid #ef4444; padding: 12px 15px; border-radius: 8px; margin-top: 12px; font-size: 0.85rem; color: #991b1b; }
+        #calculatorContainer .success-info { background: #d4edda; border-left: 4px solid #28a745; padding: 12px 15px; border-radius: 8px; font-size: 0.85rem; color: #155724; }
+        #calculatorContainer .info { background: #e8f0fe; padding: 12px 15px; border-radius: 8px; font-size: 0.85rem; color: #2c3e50; margin-top: 15px; }
+        #calculatorContainer .coeff-badge { background: #e8f0fe; padding: 8px 12px; border-radius: 8px; font-size: 0.75rem; color: #2c3e50; margin-top: 10px; }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div class="header-left">
+            <button class="icon-btn" id="menuToggle">&#9776;</button>
+            <button class="icon-btn" id="globalBackBtn" style="display:none;" onclick="globalGoBack()">&#8592;</button>
+        </div>
+        <span class="company-name">ПАО Транснефть | Тестовый клиент</span>
+        <div class="header-actions">
+            <div class="info-icon-btn" id="referenceBtn" title="Справочник">I</div>
+        </div>
+        <div class="header-info" id="headerInfo">Оперативный журнал</div>
+    </header>
+
+    <div class="main-layout">
+        <div id="sidebar" class="sidebar">
+            <div class="sidebar-item active" data-module="journal">Оперативный журнал</div>
+            <div class="sidebar-item" data-module="calculator">Калькуляторы</div>
+        </div>
+
+        <div id="content" class="content">
+            <div id="journalContainer" class="module-container active"></div>
+            <div id="calculatorContainer" class="module-container">
+                <!-- калькуляторы строятся динамически -->
+            </div>
+        </div>
+    </div>
+
+    <footer class="footer" id="footer">
+        <button class="btn btn-danger" id="endShiftBtn" style="display:none;">Завершить смену</button>
+    </footer>
+
+    <script>
+        // ================= ГЛОБАЛЬНОЕ ПЕРЕКЛЮЧЕНИЕ И НАВИГАЦИЯ =================
+        const sidebarItems = document.querySelectorAll('.sidebar-item');
+        const moduleContainers = {
+            journal: document.getElementById('journalContainer'),
+            calculator: document.getElementById('calculatorContainer')
+        };
+        let currentModule = 'journal';
+        const navigationStack = [];
+
+        function updateGlobalBackButton() {
+            const btn = document.getElementById('globalBackBtn');
+            if (!btn) return;
+            btn.style.display = navigationStack.length > 1 ? '' : 'none';
+        }
+
+        function pushNavigation(moduleName, screenId = null, params = null) {
+            const last = navigationStack[navigationStack.length - 1];
+            if (last && last.module === moduleName && last.screen === screenId) return;
+            navigationStack.push({ module: moduleName, screen: screenId, params });
+            updateGlobalBackButton();
+        }
+
+        function globalGoBack() {
+            if (navigationStack.length <= 1) return;
+            navigationStack.pop();
+            const prev = navigationStack[navigationStack.length - 1];
+            if (currentModule !== prev.module) {
+                switchModule(prev.module);
+            }
+            if (prev.module === 'journal') {
+                if (prev.screen === 'tiles') showJournalTiles();
+                else if (prev.screen === 'folder') journalShowFolder(prev.params);
+                else if (prev.screen === 'tanks') openTanksView();
+                else if (prev.screen === 'instruments') openInstrumentsView();
+                // другие экраны при необходимости
+            } else if (prev.module === 'calculator') {
+                if (typeof showHome === 'function') showHome();
+            }
+            updateGlobalBackButton();
+        }
+
+        function switchModule(moduleName) {
+            sidebarItems.forEach(item => item.classList.remove('active'));
+            document.querySelector(`.sidebar-item[data-module="${moduleName}"]`).classList.add('active');
+            Object.values(moduleContainers).forEach(cont => cont.classList.remove('active'));
+            moduleContainers[moduleName].classList.add('active');
+            currentModule = moduleName;
+            document.getElementById('sidebar').classList.remove('open');
+
+            const endBtn = document.getElementById('endShiftBtn');
+            endBtn.style.display = (moduleName === 'journal' && journalState.sessionActive) ? '' : 'none';
+
+            if (moduleName === 'journal') {
+                document.getElementById('headerInfo').textContent = 'Оперативный журнал';
+                if (!journalInitialized) initJournal();
+            } else if (moduleName === 'calculator') {
+                document.getElementById('headerInfo').textContent = 'Калькуляторы';
+                if (!window._calcInitialized) {
+                    window._calcInitialized = true;
+                    if (typeof buildCalcs === 'function') buildCalcs();
+                }
+                if (typeof showHome === 'function') showHome();
+            }
+            pushNavigation(moduleName);
+        }
+
+        sidebarItems.forEach(item => item.addEventListener('click', () => switchModule(item.dataset.module)));
+        document.getElementById('menuToggle').addEventListener('click', () => {
+            document.getElementById('sidebar').classList.toggle('open');
+        });
+
+        function showToast(msg, duration = 2500) {
+            const toast = document.createElement('div'); toast.className = 'toast'; toast.textContent = msg;
+            document.body.appendChild(toast); setTimeout(() => toast.remove(), duration);
+        }
+
+        // ================= СПРАВОЧНИК =================
+        const LIBRARY_FILES = {
+            "Нормативная документация": ["ГОСТ Р 51858-2002.pdf", "МИ 2775-2002.txt"],
+            "Нештатные ситуации": ["план_эвакуации_БПЛА.png", "инструкция_пожар.jpg"]
+        };
+
+        function showReference() {
+            const modal = document.createElement('div'); modal.className = 'modal-overlay';
+            modal.innerHTML = `
+                <div class="modal"><h2>Справочник</h2>
+                <div class="ref-tabs">
+                    <div class="ref-tab active" data-tab="normative" onclick="window.switchRefTab('normative')">Нормативная документация</div>
+                    <div class="ref-tab" data-tab="emergency" onclick="window.switchRefTab('emergency')">Нештатные ситуации</div>
+                </div>
+                <div id="refContent"><p>Выберите раздел</p></div>
+                <button class="btn btn-outline" style="margin-top:10px;" onclick="this.closest('.modal-overlay').remove()">Закрыть</button></div>`;
+            document.body.appendChild(modal);
+            window.switchRefTab('normative');
+        }
+
+        window.switchRefTab = (tab) => {
+            document.querySelectorAll('.ref-tab').forEach(t => t.classList.remove('active'));
+            document.querySelector(`[data-tab="${tab}"]`).classList.add('active');
+            const dirName = tab === 'normative' ? 'Нормативная документация' : 'Нештатные ситуации';
+            const files = LIBRARY_FILES[dirName] || [];
+            const content = document.getElementById('refContent');
+            if (!content) return;
+            if (files.length === 0) { content.innerHTML = '<p>Нет файлов</p>'; return; }
+            let html = '<table class="docs-table"><tr><th>Название</th><th>Тип</th><th></th></tr>';
+            files.forEach(name => {
+                const ext = name.split('.').pop().toLowerCase();
+                const type = { pdf: 'PDF', jpg: 'Изображение', jpeg: 'Изображение', png: 'Изображение', txt: 'Текст' }[ext] || ext;
+                html += `<tr><td>${name}</td><td>${type}</td><td><button class="btn-outline btn-sm" onclick="window.openRefFile('${tab}','${name}')">Открыть</button></td></tr>`;
+            });
+            html += '</table>';
+            content.innerHTML = html;
+        };
+
+        window.openRefFile = (tab, fileName) => {
+            const subfolder = tab === 'normative' ? 'Нормативная документация' : 'Нештатные ситуации';
+            const url = `library/${encodeURIComponent(subfolder)}/${encodeURIComponent(fileName)}`;
+            window.open(url, '_blank');
+        };
+
+        document.getElementById('referenceBtn').addEventListener('click', showReference);
+
+        // ================= ОПЕРАТИВНЫЙ ЖУРНАЛ (включая замеры и сверку СИ) =================
+        let journalState = {
+            sessionActive: false, operatorName: '', objectName: '', shift: '',
+            journal: [], currentView: 'tiles', currentNode: null, customInputActive: false
+        };
+        let journalInitialized = false;
+
+        const APP_CONFIG = {
+            objects: ["СИКН № 113", "СИКН № 592", "СИКН № 1511", "СИКН № 570"],
+            actionTree: [
+                {
+                    id: 'lab', title: 'Лабораторные испытания', children: [
+                        { id: 'acceptance', title: 'Приемосдаточные испытания', children: [
+                            { id: 'sulfur', title: 'Содержание серы', type: 'action', selectOptions: ['<0.5%', '0.5-1.0%', '>1.0%'], allowCustomInput: true },
+                            { id: 'density', title: 'Плотность', type: 'action', selectOptions: ['830 кг/м³', '840 кг/м³', '850 кг/м³'], allowCustomInput: false }
+                        ]},
+                        { id: 'quality', title: 'Контроль качества', children: [
+                            { id: 'viscosity', title: 'Вязкость', type: 'action', selectOptions: [], allowCustomInput: true }
+                        ]}
+                    ]
+                },
+                { id: 'maintenance', title: 'Техническое обслуживание', children: [
+                    { id: 'pump_check', title: 'Осмотр насосов', type: 'action', selectOptions: ['Без замечаний', 'Требуется ремонт', 'Плановая замена'], allowCustomInput: true }
+                ]},
+                { id: 'tanks', title: 'Замеры', type: 'special' },
+                { id: 'instruments', title: 'Сверка СИ', type: 'special' }
+            ]
+        };
+
+        // Данные для замеров
+        const JN_TANKS_KEY = 'journal_tanks_data';
+        let jnTanks = [];
+        let jnGlobalSettings = { probeHeight: 350, useSediment: false };
+        let jnMeasurementStartTime = null;
+
+        // Данные для сверки СИ
+        const JN_INSTRUMENTS_KEY = 'journal_instruments_data';
+        let jnInstruments = [];
+        let jnVerificationDrafts = {};
+
+        function loadJnTanks() {
+            const stored = localStorage.getItem(JN_TANKS_KEY);
+            if (stored) { try { jnTanks = JSON.parse(stored); } catch (e) { jnTanks = []; } }
+            else { jnTanks = []; }
+        }
+        function saveJnTanks() { localStorage.setItem(JN_TANKS_KEY, JSON.stringify(jnTanks)); }
+        function loadJnInstruments() {
+            const stored = localStorage.getItem(JN_INSTRUMENTS_KEY);
+            if (stored) { try { jnInstruments = JSON.parse(stored); } catch (e) { jnInstruments = []; } }
+            else { jnInstruments = []; }
+        }
+        function saveJnInstruments() { localStorage.setItem(JN_INSTRUMENTS_KEY, JSON.stringify(jnInstruments)); }
+        function loadJnGlobalSettings() {
+            const stored = localStorage.getItem('journal_global_settings');
+            if (stored) { try { jnGlobalSettings = JSON.parse(stored); } catch (e) { jnGlobalSettings = { probeHeight: 350, useSediment: false }; } }
+        }
+        function saveJnGlobalSettings() { localStorage.setItem('journal_global_settings', JSON.stringify(jnGlobalSettings)); }
+
+        function initJournal() {
+            journalInitialized = true;
+            loadJnTanks(); loadJnInstruments(); loadJnGlobalSettings();
+            const saved = sessionStorage.getItem('activeSession');
+            if (saved) {
+                try {
+                    journalState = JSON.parse(saved);
+                    if (journalState.sessionActive) {
+                        renderJournalHeader();
+                        showJournalTiles();
+                        document.getElementById('endShiftBtn').style.display = '';
+                        pushNavigation('journal', 'tiles');
+                        return;
+                    }
+                } catch (e) {}
+            }
+            showJournalAuth();
+        }
+
+        function persistJournal() { sessionStorage.setItem('activeSession', JSON.stringify(journalState)); }
+
+        function showJournalAuth() {
+            document.getElementById('endShiftBtn').style.display = 'none';
+            document.getElementById('journalContainer').innerHTML = `
+                <div style="max-width:380px;margin:30px auto;background:#f7f8fa;padding:20px;border-radius:12px;">
+                    <h2 style="margin-bottom:16px;">Начало смены</h2>
+                    <label>Фамилия Имя Отчество</label>
+                    <input type="text" id="fioInput" placeholder="Иванов Иван Иванович" style="width:100%;padding:9px;margin-bottom:14px;">
+                    <label>Объект</label>
+                    <select id="objectSelect" style="width:100%;padding:9px;margin-bottom:14px;">
+                        ${APP_CONFIG.objects.map(o => `<option value="${o}">${o}</option>`).join('')}
+                    </select>
+                    <label>Номер смены</label>
+                    <div style="display:flex;gap:20px;margin-bottom:16px;">
+                        <label><input type="radio" name="shift" value="1" checked> 1</label>
+                        <label><input type="radio" name="shift" value="2"> 2</label>
+                    </div>
+                    <button class="btn" onclick="window.journalStartShift()" style="width:100%;">Начать смену</button>
+                </div>`;
+        }
+
+        window.journalStartShift = () => {
+            const fio = document.getElementById('fioInput').value.trim();
+            const object = document.getElementById('objectSelect').value;
+            const shift = document.querySelector('input[name="shift"]:checked').value;
+            if (!fio || !object || !shift) { alert('Заполните все поля'); return; }
+            journalState.sessionActive = true;
+            journalState.operatorName = fio;
+            journalState.objectName = object;
+            journalState.shift = shift;
+            journalState.journal = [];
+            journalState.currentView = 'tiles';
+            journalState.currentNode = null;
+            persistJournal();
+            renderJournalHeader();
+            showJournalTiles();
+            document.getElementById('endShiftBtn').style.display = '';
+            pushNavigation('journal', 'tiles');
+        };
+
+        function renderJournalHeader() {
+            if (!journalState.sessionActive) return;
+            document.getElementById('headerInfo').textContent =
+                `Оперативный журнал | Оператор: ${journalState.operatorName} | Объект: ${journalState.objectName} | Смена: ${journalState.shift}`;
+        }
+
+        function showJournalTiles() {
+            journalState.currentView = 'tiles';
+            journalState.currentNode = null;
+            persistJournal();
+            document.getElementById('journalContainer').innerHTML = `
+                <h2>Выберите раздел</h2>
+                <div class="tiles">${APP_CONFIG.actionTree.map(f => {
+                    if (f.type === 'special') {
+                        if (f.id === 'tanks') return `<div class="tile" onclick="openTanksView()"><div class="tile-title">${f.title}</div></div>`;
+                        if (f.id === 'instruments') return `<div class="tile" onclick="openInstrumentsView()"><div class="tile-title">${f.title}</div></div>`;
+                    }
+                    return `<div class="tile" onclick="window.journalShowFolder('${f.id}')"><div class="tile-title">${f.title}</div></div>`;
+                }).join('')}</div>`;
+        }
+
+        window.openTanksView = () => { pushNavigation('journal', 'tanks'); renderTanksList(); };
+        window.openInstrumentsView = () => { pushNavigation('journal', 'instruments'); renderInstrumentsList(); };
+
+        window.journalShowFolder = (folderId) => {
+            journalState.currentView = 'folder'; journalState.currentNode = folderId; persistJournal();
+            pushNavigation('journal', 'folder', folderId);
+            const folder = findJournalNode(APP_CONFIG.actionTree, folderId);
+            if (!folder || !folder.children) return;
+            document.getElementById('journalContainer').innerHTML = `
+                <h2>${folder.title}</h2>
+                <div class="tiles" style="margin-top:12px;">
+                    ${folder.children.map(c => c.children
+                        ? `<div class="tile" onclick="window.journalShowFolder('${c.id}')"><div class="tile-title">${c.title}</div></div>`
+                        : `<div class="tile" onclick="window.journalOpenAction('${c.id}')"><div class="tile-title">${c.title}</div></div>`
+                    ).join('')}
+                </div>`;
+        };
+
+        window.journalOpenAction = (nodeId) => {
+            journalState.currentView = 'action'; journalState.currentNode = nodeId; persistJournal();
+            pushNavigation('journal', 'action', nodeId);
+            const node = findJournalNode(APP_CONFIG.actionTree, nodeId);
+            if (!node || node.type !== 'action') return;
+            journalState.customInputActive = false;
+            const hasSelect = node.selectOptions && node.selectOptions.length > 0;
+            const now = new Date().toTimeString().slice(0, 5);
+            document.getElementById('journalContainer').innerHTML = `
+                <div class="action-form">
+                    <h2>${node.title}</h2>
+                    <div class="form-row">
+                        <div class="field"><label>Время начала</label><input type="time" id="startTime" value="${now}"></div>
+                        <div class="field"><label>Время окончания</label><input type="time" id="endTime" value="${now}"></div>
+                    </div>
+                    <div class="form-row">
+                        <div class="field" style="flex:2;">
+                            <label>Результат</label>
+                            <div id="valueSelector">
+                                ${hasSelect
+                                    ? `<select id="actionSelect">${node.selectOptions.map(o => `<option>${o}</option>`).join('')}</select>
+                                       ${node.allowCustomInput ? '<span class="toggle-custom" onclick="window.journalToggleCustomInput()">Свой вариант</span>' : ''}`
+                                    : (node.allowCustomInput
+                                        ? '<input type="text" id="customInput" placeholder="Введите значение">'
+                                        : '<p>Нет доступных вариантов</p>')
+                                }
+                            </div>
+                        </div>
+                    </div>
+                    <button class="btn" onclick="window.journalAddEntry('${nodeId}')">Записать в журнал</button>
+                </div>`;
+        };
+
+        window.journalToggleCustomInput = () => {
+            const node = findJournalNode(APP_CONFIG.actionTree, journalState.currentNode);
+            if (!node) return;
+            journalState.customInputActive = !journalState.customInputActive;
+            const container = document.getElementById('valueSelector');
+            if (!container) return;
+            if (journalState.customInputActive) {
+                container.innerHTML = `<input type="text" id="customInput" placeholder="Введите своё значение">
+                    <span class="toggle-custom" onclick="window.journalToggleCustomInput()">Выбрать из списка</span>`;
+            } else {
+                container.innerHTML = `<select id="actionSelect">${node.selectOptions.map(o => `<option>${o}</option>`).join('')}</select>
+                    <span class="toggle-custom" onclick="window.journalToggleCustomInput()">Свой вариант</span>`;
+            }
+        };
+
+        window.journalAddEntry = (nodeId) => {
+            const node = findJournalNode(APP_CONFIG.actionTree, nodeId);
+            let value;
+            if (journalState.customInputActive || (!node.selectOptions || !node.selectOptions.length && node.allowCustomInput)) {
+                value = document.getElementById('customInput')?.value.trim();
+                if (!value) { alert('Введите значение'); return; }
+            } else {
+                value = document.getElementById('actionSelect')?.value;
+                if (!value) { alert('Выберите значение'); return; }
+            }
+            journalState.journal.push({
+                startTime: document.getElementById('startTime').value,
+                endTime: document.getElementById('endTime').value,
+                path: getJournalNodePath(nodeId),
+                value
+            });
+            persistJournal();
+            showToast('Запись добавлена');
+            const parent = findJournalParentFolder(nodeId);
+            if (parent) journalShowFolder(parent.id);
+            else showJournalTiles();
+        };
+
+        function getJournalNodePath(nodeId) {
+            let parts = [];
+            (function walk(nodes, id, anc = []) {
+                for (let n of nodes) {
+                    const p = [...anc, n.title];
+                    if (n.id === id) { parts.push(...p); return true; }
+                    if (n.children && walk(n.children, id, p)) return true;
+                }
+                return false;
+            })(APP_CONFIG.actionTree, nodeId);
+            return parts.join(' / ');
+        }
+
+        function findJournalNode(nodes, id) {
+            for (let n of nodes) {
+                if (n.id === id) return n;
+                if (n.children) { const found = findJournalNode(n.children, id); if (found) return found; }
+            }
+            return null;
+        }
+
+        function findJournalParentFolder(nodeId) {
+            function search(nodes, target) {
+                for (let n of nodes) {
+                    if (n.children) {
+                        if (n.children.some(c => c.id === target)) return n;
+                        const deeper = search(n.children, target);
+                        if (deeper) return deeper;
+                    }
+                }
+                return null;
+            }
+            return search(APP_CONFIG.actionTree, nodeId);
+        }
+
+        // ================= ЗАМЕРЫ =================
+        function renderTanksList() {
+            const container = document.getElementById('journalContainer');
+            let html = `
+                <div class="card" style="background:#F0F6FF;margin-bottom:12px;">
+                    <h3>Общие настройки замеров</h3>
+                    <div class="form-row">
+                        <div class="field"><label>Высота ПУ (мм)</label><input type="number" id="globalProbeHeight" value="${jnGlobalSettings.probeHeight}" onchange="saveJnGlobalSettingsFromInput()"></div>
+                    </div>
+                    <div class="form-row">
+                        <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+                            <input type="checkbox" id="globalUseSediment" ${jnGlobalSettings.useSediment ? 'checked' : ''} onchange="saveJnGlobalSettingsFromInput()"> Учитывать твёрдый осадок
+                        </label>
+                    </div>
+                </div>
+                <div style="display:flex; gap:8px; margin-bottom:12px;">
+                    <button class="btn btn-sm" onclick="jnShowAddTank()">+ Резервуар</button>
+                    <button class="btn btn-outline btn-sm" onclick="renderTanksSettings()">Настройки резервуаров</button>
+                </div>`;
+            if (!jnTanks.length) {
+                html += '<p>Резервуаров пока нет</p>';
+            } else {
+                jnTanks.forEach(tank => {
+                    const last = tank.measurements && tank.measurements.length ? tank.measurements[tank.measurements.length - 1] : null;
+                    const lvl = last ? last.level : '--';
+                    const vd = last ? effectiveVoid(last.baseHeight || tank.baseHeight, last.level || 0, last.solidSediment || 0) : '--';
+                    html += `<div class="list-item" onclick="renderTankDetail('${tank.id}')">
+                        <div>
+                            <div style="font-weight:500;">${tank.name}</div>
+                            <div class="timestamp">База: ${tank.baseHeight} мм | ${last ? 'Последний замер: ' + formatDateTime(last.createdAt) + ' | Взлив: ' + lvl + ' мм | Пустота: ' + vd + ' мм' : 'Замеров нет'}</div>
+                        </div>
+                        <span>&rarr;</span>
+                    </div>`;
+                });
+            }
+            container.innerHTML = html;
+        }
+
+        window.saveJnGlobalSettingsFromInput = () => {
+            jnGlobalSettings.probeHeight = parseInt(document.getElementById('globalProbeHeight').value) || 350;
+            jnGlobalSettings.useSediment = document.getElementById('globalUseSediment').checked;
+            saveJnGlobalSettings();
+            showToast('Настройки сохранены');
+        };
+
+        window.jnShowAddTank = () => {
+            const modal = document.createElement('div'); modal.className = 'modal-overlay';
+            modal.innerHTML = `
+                <div class="modal">
+                    <h3>Добавить резервуар</h3>
+                    <div class="form-row"><label>Название</label><input type="text" id="newTankName"></div>
+                    <div class="form-row"><label>Эталонная базовая высота (мм)</label><input type="number" id="newTankBaseHeight"></div>
+                    <div style="display:flex; gap:8px; justify-content:flex-end;">
+                        <button class="btn btn-outline btn-sm" onclick="this.closest('.modal-overlay').remove()">Отмена</button>
+                        <button class="btn btn-sm" onclick="jnAddTank()">Сохранить</button>
+                    </div>
+                </div>`;
+            document.body.appendChild(modal);
+        };
+
+        window.jnAddTank = () => {
+            const name = document.getElementById('newTankName').value.trim();
+            const bh = parseInt(document.getElementById('newTankBaseHeight').value);
+            if (!name) { showToast('Введите название'); return; }
+            if (!bh || bh <= 0) { showToast('Введите высоту'); return; }
+            jnTanks.push({ id: jnGenId(), name, baseHeight: bh, measurements: [] });
+            saveJnTanks();
+            document.querySelector('.modal-overlay')?.remove();
+            renderTanksList();
+            showToast('Добавлен');
+        };
+
+        function renderTanksSettings() {
+            let html = '<h3>Настройки резервуаров</h3>';
+            if (!jnTanks.length) { html += '<p>Резервуаров нет</p>'; }
+            else {
+                jnTanks.forEach(tank => {
+                    html += `<div class="list-item">
+                        <div><b>${tank.name}</b><br><span class="timestamp">База: ${tank.baseHeight} мм</span></div>
+                        <div style="display:flex; gap:4px;">
+                            <button class="btn btn-outline btn-sm" onclick="jnEditTank('${tank.id}')">Изменить</button>
+                            <button class="btn btn-outline btn-sm" style="color:var(--color-danger);border-color:var(--color-danger);" onclick="jnDeleteTank('${tank.id}')">Удалить</button>
+                        </div>
+                    </div>`;
+                });
+            }
+            document.getElementById('journalContainer').innerHTML = html;
+        }
+
+        window.jnEditTank = (id) => {
+            const tank = jnTanks.find(t => t.id === id);
+            if (!tank) return;
+            const modal = document.createElement('div'); modal.className = 'modal-overlay';
+            modal.innerHTML = `
+                <div class="modal">
+                    <h3>Редактировать резервуар</h3>
+                    <div class="form-row"><label>Название</label><input type="text" id="editTankName" value="${tank.name}"></div>
+                    <div class="form-row"><label>Базовая высота</label><input type="number" id="editTankBaseHeight" value="${tank.baseHeight}"></div>
+                    <div style="display:flex; gap:8px; justify-content:flex-end;">
+                        <button class="btn btn-outline btn-sm" onclick="this.closest('.modal-overlay').remove()">Отмена</button>
+                        <button class="btn btn-sm" onclick="jnSaveTankEdit('${id}')">Сохранить</button>
+                    </div>
+                </div>`;
+            document.body.appendChild(modal);
+        };
+
+        window.jnSaveTankEdit = (id) => {
+            const tank = jnTanks.find(t => t.id === id);
+            if (!tank) return;
+            tank.name = document.getElementById('editTankName').value.trim();
+            tank.baseHeight = parseInt(document.getElementById('editTankBaseHeight').value);
+            saveJnTanks();
+            document.querySelector('.modal-overlay')?.remove();
+            renderTanksSettings();
+            showToast('Сохранено');
+        };
+
+        window.jnDeleteTank = (id) => {
+            if (confirm('Удалить резервуар и все замеры?')) {
+                jnTanks = jnTanks.filter(t => t.id !== id);
+                saveJnTanks();
+                renderTanksSettings();
+                showToast('Удалён');
+            }
+        };
+
+        function renderTankDetail(tankId) {
+            const tank = jnTanks.find(t => t.id === tankId);
+            if (!tank) return;
+            window._currentTankId = tankId;
+            const measurements = tank.measurements || [];
+            const lastM = measurements.length ? measurements[measurements.length - 1] : null;
+            jnMeasurementStartTime = null;
+            let hist = '';
+            if (measurements.length) {
+                hist = '<h4 style="margin-top:12px;">История замеров</h4>';
+                [...measurements].reverse().forEach(m => {
+                    const points = calculatePoints(tank, m.level, m.solidSediment);
+                    const ev = effectiveVoid(m.baseHeight || tank.baseHeight, m.level || 0, m.solidSediment || 0);
+                    hist += `<div class="card" style="margin-bottom:6px;">
+                        <div><b>${formatDateTime(m.createdAt)}</b></div>
+                        <div>База: ${m.baseHeight || tank.baseHeight} мм | Взлив: ${m.level ?? '--'} мм | Пустота: ${ev} мм</div>
+                        <div>Тв.ос: ${m.solidSediment ?? '--'} | Мяг.ос: ${m.softSediment ?? '--'} | Вода: ${m.waterLevel ?? '--'} мм</div>
+                        ${points ? `<div>Точки отбора: ${points.points} (${points.ratio})</div>` : ''}
+                    </div>`;
+                });
+            }
+            const container = document.getElementById('journalContainer');
+            container.innerHTML = `
+                <div class="card"><h3>${tank.name}</h3><p>Эталон базы: ${tank.baseHeight} мм | ПУ: ${jnGlobalSettings.probeHeight} мм</p></div>
+                <div class="card">
+                    <h3>Новый замер</h3>
+                    <div class="form-row"><div class="field"><label>Фактическая базовая высота (мм)</label><input type="number" id="mBaseHeight" value="${lastM ? lastM.baseHeight || tank.baseHeight : tank.baseHeight}" oninput="jnStartMeasurementTimer()"></div></div>
+                    <div id="baseHeightAlert"></div>
+                    <div class="form-row"><div class="field"><label>Взлив / уровень нефти (мм)</label><input type="number" id="mLevel" placeholder="7000" oninput="jnUpdateCompare();jnUpdatePointsPreview();jnStartMeasurementTimer()"></div></div>
+                    <div id="voidDisplay" style="font-weight:500;margin-bottom:6px;color:var(--color-accent);"></div>
+                    <div class="form-row">
+                        <div class="field"><label>Твёрдый осадок (мм)</label><input type="number" id="mSolidSediment" value="${lastM ? lastM.solidSediment || '0' : '0'}" oninput="jnUpdateCompare();jnUpdatePointsPreview();jnStartMeasurementTimer()"></div>
+                        <div class="field"><label>Мягкий осадок (мм)</label><input type="number" id="mSoftSediment" value="${lastM ? lastM.softSediment || '0' : '0'}" oninput="jnUpdateCompare();jnStartMeasurementTimer()"></div>
+                        <div class="field"><label>Подтоварная вода (мм)</label><input type="number" id="mWaterLevel" value="${lastM ? lastM.waterLevel || '0' : '0'}" oninput="jnUpdateCompare();jnStartMeasurementTimer()"></div>
+                    </div>
+                    <div id="compareBlock" style="display:none;"></div>
+                    <div id="pointsPreview" class="card" style="background:#F0F6FF;display:none;"></div>
+                    <button class="btn" style="width:100%;margin-top:10px;" onclick="jnSaveMeasurement('${tankId}')">Сохранить замер</button>
+                </div>
+                ${hist}`;
+        }
+
+        function getJnCurrentInputs() {
+            const bh = parseInt(document.getElementById('mBaseHeight')?.value) || 0;
+            const level = parseInt(document.getElementById('mLevel')?.value) || 0;
+            const solid = parseInt(document.getElementById('mSolidSediment')?.value) || 0;
+            const soft = parseInt(document.getElementById('mSoftSediment')?.value) || 0;
+            const water = parseInt(document.getElementById('mWaterLevel')?.value) || 0;
+            return { baseHeight: bh, level, solidSediment: solid, softSediment: soft, waterLevel: water };
+        }
+
+        window.jnStartMeasurementTimer = () => {
+            if (!jnMeasurementStartTime) jnMeasurementStartTime = new Date();
+            jnUpdateVoidDisplay(); jnUpdateBaseHeightAlert();
+        };
+
+        function jnUpdateVoidDisplay() {
+            const tank = jnTanks.find(t => t.id === window._currentTankId);
+            if (!tank) return;
+            const cur = getJnCurrentInputs();
+            const bh = cur.baseHeight || tank.baseHeight, lvl = cur.level, solid = cur.solidSediment;
+            const el = document.getElementById('voidDisplay');
+            if (!el) return;
+            if (bh > 0 && lvl > 0) el.innerHTML = `Пустота (эфф): <b>${effectiveVoid(bh, lvl, solid)} мм</b>`;
+            else el.innerHTML = '';
+        }
+
+        function jnUpdateBaseHeightAlert() {
+            const tank = jnTanks.find(t => t.id === window._currentTankId);
+            if (!tank) return;
+            const cur = getJnCurrentInputs();
+            const actual = cur.baseHeight || tank.baseHeight, etalon = tank.baseHeight;
+            const el = document.getElementById('baseHeightAlert');
+            if (!el || !actual) return;
+            const dev = Math.abs(actual - etalon) / etalon * 100, ok = dev <= 0.1;
+            el.innerHTML = `<div style="padding:6px;border-radius:4px;margin-top:6px;${ok ? 'background:#E6F4EC;color:#0B6138;' : 'background:#FDECEC;color:#B33A3A;'}">${ok ? 'В допуске' : 'Отклонение'} базовой высоты: <b>${dev.toFixed(3)}%</b> ${ok ? '' : '(превышает 0,1%)'}</div>`;
+        }
+
+        window.jnUpdateCompare = () => {
+            const tank = jnTanks.find(t => t.id === window._currentTankId);
+            if (!tank) return;
+            const measurements = tank.measurements || [];
+            const lastM = measurements.length ? measurements[measurements.length - 1] : null;
+            const block = document.getElementById('compareBlock');
+            if (!lastM || !block) return;
+            const cur = getJnCurrentInputs();
+            if (!cur.level && !cur.solidSediment && !cur.softSediment && !cur.waterLevel && !cur.baseHeight) {
+                block.style.display = 'none'; return;
+            }
+            const prev = { baseHeight: lastM.baseHeight || tank.baseHeight, solidSediment: lastM.solidSediment || 0, softSediment: lastM.softSediment || 0, waterLevel: lastM.waterLevel || 0, level: lastM.level || 0 };
+            const curBH = cur.baseHeight || prev.baseHeight;
+            const rows = [
+                { label: 'Базовая высота', prev: prev.baseHeight, cur: curBH, unit: 'мм' },
+                { label: 'Взлив', prev: prev.level, cur: cur.level, unit: 'мм' },
+                { label: 'Пустота (эфф)', prev: effectiveVoid(prev.baseHeight, prev.level, prev.solidSediment), cur: effectiveVoid(curBH, cur.level, cur.solidSediment), unit: 'мм' },
+                { label: 'Твёрдый осадок', prev: prev.solidSediment, cur: cur.solidSediment, unit: 'мм' },
+                { label: 'Мягкий осадок', prev: prev.softSediment, cur: cur.softSediment, unit: 'мм' },
+                { label: 'Подтоварная вода', prev: prev.waterLevel, cur: cur.waterLevel, unit: 'мм' }
+            ];
+            block.style.display = 'block';
+            block.innerHTML = `<h4>Сравнение: Было &rarr; Стало</h4><table class="compare-table"><tr><th>Параметр</th><th>Было</th><th>Стало</th><th>&Delta;</th></tr>
+                ${rows.map(r => { const d = r.cur - r.prev; const cls = d > 0 ? 'delta-positive' : (d < 0 ? 'delta-negative' : ''); return `<tr><td>${r.label}</td><td>${r.prev} ${r.unit}</td><td>${r.cur} ${r.unit}</td><td class="${cls}">${d > 0 ? '+' + d : d} ${r.unit}</td></tr>`; }).join('')}</table>`;
+            jnUpdateVoidDisplay(); jnUpdateBaseHeightAlert();
+        };
+
+        window.jnUpdatePointsPreview = () => {
+            const tank = jnTanks.find(t => t.id === window._currentTankId);
+            const level = parseInt(document.getElementById('mLevel')?.value);
+            const solid = parseInt(document.getElementById('mSolidSediment')?.value) || 0;
+            const preview = document.getElementById('pointsPreview');
+            if (!tank || !level || level <= 0) { if (preview) preview.style.display = 'none'; return; }
+            const points = calculatePoints(tank, level, solid);
+            if (!points) { if (preview) preview.style.display = 'none'; return; }
+            if (preview) {
+                preview.style.display = 'block';
+                preview.innerHTML = `<div style="font-weight:500;">Точки отбора (ГОСТ 2517-2012${jnGlobalSettings.useSediment ? ', с учётом осадка' : ''})</div>
+                    <div style="font-size:0.85rem;margin-top:6px;">Уровень: <b>${level} мм</b> | Тв. осадок: <b>${solid} мм</b> &rarr; <b>${points.points} точки</b>, соотн. <b>${points.ratio}</b></div>
+                    ${points.details.map(d => `<div style="font-size:0.85rem;">- ${d.label}: спуск <b>${d.descent} мм</b> (отметка: ${d.mark} мм от днища)</div>`).join('')}`;
+            }
+        };
+
+        window.jnSaveMeasurement = (tankId) => {
+            const tank = jnTanks.find(t => t.id === tankId);
+            if (!tank) return;
+            const cur = getJnCurrentInputs();
+            if (!cur.level || cur.level <= 0) { showToast('Введите взлив'); return; }
+            const actualBH = cur.baseHeight || tank.baseHeight;
+            const deviation = Math.abs(actualBH - tank.baseHeight) / tank.baseHeight * 100;
+            if (deviation > 0.1) { if (!confirm(`Отклонение базовой высоты ${deviation.toFixed(3)}% (превышает 0,1%). Сохранить?`)) return; }
+            if (cur.level > actualBH) { showToast('Взлив > базовой высоты'); return; }
+            const m = { id: jnGenId(), baseHeight: actualBH, solidSediment: cur.solidSediment, softSediment: cur.softSediment, waterLevel: cur.waterLevel, level: cur.level, createdAt: jnMeasurementStartTime ? jnMeasurementStartTime.toISOString() : new Date().toISOString() };
+            if (!tank.measurements) tank.measurements = [];
+            tank.measurements.push(m);
+            saveJnTanks();
+            showToast('Замер сохранён');
+            renderTankDetail(tankId);
+        };
+
+        // ================= СВЕРКА СИ =================
+        function renderInstrumentsList() {
+            const container = document.getElementById('journalContainer');
+            let html = `<div style="margin-bottom:12px;"><button class="btn btn-sm" onclick="jnShowAddInstrument()">+ СИ</button> <button class="btn btn-outline btn-sm" onclick="renderInstrumentsSettings()">Настройки СИ</button></div>`;
+            if (!jnInstruments.length) html += '<p>Средств измерения пока нет</p>';
+            else {
+                jnInstruments.forEach(inst => {
+                    const lastV = inst.verifications && inst.verifications.length ? inst.verifications[inst.verifications.length - 1] : null;
+                    const draft = jnVerificationDrafts[inst.id];
+                    html += `<div class="list-item" onclick="renderInstrumentDetail('${inst.id}')">
+                        <div><div style="font-weight:500;">${inst.name} -- ${inst.type || ''}</div>
+                        <div class="timestamp">±${inst.tolerance} ${inst.unit || ''} | ${draft ? '<span class="badge badge-warning">Черновик</span> ' : ''}${lastV ? formatDateTime(lastV.verifiedAt) + ' -- ' + (lastV.status === 'ok' ? 'Сверено' : 'Отклонение') : 'Сверок нет'}</div></div>
+                        <span>&rarr;</span></div>`;
+                });
+            }
+            container.innerHTML = html;
+        }
+
+        function renderInstrumentsSettings() {
+            let html = '<h3>Настройки средств измерения</h3>';
+            if (!jnInstruments.length) html += '<p>СИ нет</p>';
+            else {
+                jnInstruments.forEach(inst => {
+                    html += `<div class="list-item"><div><b>${inst.name}</b> (${inst.type}) ±${inst.tolerance} ${inst.unit}</div>
+                        <div style="display:flex; gap:4px;">
+                            <button class="btn btn-outline btn-sm" onclick="jnEditInstrument('${inst.id}')">Изменить</button>
+                            <button class="btn btn-outline btn-sm" style="color:var(--color-danger);border-color:var(--color-danger);" onclick="jnDeleteInstrument('${inst.id}')">Удалить</button>
+                        </div></div>`;
+                });
+            }
+            document.getElementById('journalContainer').innerHTML = html;
+        }
+
+        window.jnShowAddInstrument = () => {
+            const modal = document.createElement('div'); modal.className = 'modal-overlay';
+            modal.innerHTML = `<div class="modal"><h3>Добавить средство измерения</h3>
+                <div class="form-row"><label>Наименование</label><input type="text" id="newInstName"></div>
+                <div class="form-row"><label>Тип</label><input type="text" id="newInstType"></div>
+                <div class="form-row"><label>Единицы измерения</label><input type="text" id="newInstUnit"></div>
+                <div class="form-row"><label>Погрешность (±)</label><input type="number" id="newInstTolerance" step="0.01"></div>
+                <div style="display:flex; gap:8px; justify-content:flex-end;">
+                    <button class="btn btn-outline btn-sm" onclick="this.closest('.modal-overlay').remove()">Отмена</button>
+                    <button class="btn btn-sm" onclick="jnAddInstrument()">Сохранить</button></div></div>`;
+            document.body.appendChild(modal);
+        };
+
+        window.jnAddInstrument = () => {
+            const name = document.getElementById('newInstName').value.trim();
+            const type = document.getElementById('newInstType').value.trim();
+            const unit = document.getElementById('newInstUnit').value.trim();
+            const tol = parseFloat(document.getElementById('newInstTolerance').value) || 0;
+            if (!name) { showToast('Введите наименование'); return; }
+            jnInstruments.push({ id: jnGenId(), name, type, unit, tolerance: tol, verifications: [] });
+            saveJnInstruments();
+            document.querySelector('.modal-overlay')?.remove();
+            renderInstrumentsList();
+            showToast('Добавлено');
+        };
+
+        window.jnEditInstrument = (id) => {
+            const inst = jnInstruments.find(i => i.id === id);
+            if (!inst) return;
+            const modal = document.createElement('div'); modal.className = 'modal-overlay';
+            modal.innerHTML = `<div class="modal"><h3>Редактировать СИ</h3>
+                <div class="form-row"><label>Наименование</label><input type="text" id="editInstName" value="${inst.name}"></div>
+                <div class="form-row"><label>Тип</label><input type="text" id="editInstType" value="${inst.type || ''}"></div>
+                <div class="form-row"><label>Ед. изм.</label><input type="text" id="editInstUnit" value="${inst.unit || ''}"></div>
+                <div class="form-row"><label>Погрешность</label><input type="number" id="editInstTolerance" value="${inst.tolerance}" step="0.01"></div>
+                <div style="display:flex; gap:8px; justify-content:flex-end;">
+                    <button class="btn btn-outline btn-sm" onclick="this.closest('.modal-overlay').remove()">Отмена</button>
+                    <button class="btn btn-sm" onclick="jnSaveInstrumentEdit('${id}')">Сохранить</button></div></div>`;
+            document.body.appendChild(modal);
+        };
+
+        window.jnSaveInstrumentEdit = (id) => {
+            const inst = jnInstruments.find(i => i.id === id);
+            if (!inst) return;
+            inst.name = document.getElementById('editInstName').value.trim();
+            inst.type = document.getElementById('editInstType').value.trim();
+            inst.unit = document.getElementById('editInstUnit').value.trim();
+            inst.tolerance = parseFloat(document.getElementById('editInstTolerance').value) || 0;
+            saveJnInstruments();
+            document.querySelector('.modal-overlay')?.remove();
+            renderInstrumentsSettings();
+            showToast('Сохранено');
+        };
+
+        window.jnDeleteInstrument = (id) => {
+            if (confirm('Удалить СИ?')) {
+                jnInstruments = jnInstruments.filter(i => i.id !== id);
+                delete jnVerificationDrafts[id];
+                saveJnInstruments();
+                renderInstrumentsSettings();
+                showToast('Удалено');
+            }
+        };
+
+        function renderInstrumentDetail(instrumentId) {
+            const inst = jnInstruments.find(i => i.id === instrumentId);
+            if (!inst) return;
+            window._currentInstrumentId = instrumentId;
+            const draft = jnVerificationDrafts[instrumentId];
+            const vers = inst.verifications || [];
+            let hist = '';
+            if (vers.length) {
+                hist = '<h4>История сверок</h4>';
+                [...vers].reverse().forEach(v => {
+                    hist += `<div class="card"><div style="display:flex; justify-content:space-between;"><b>${formatDateTime(v.verifiedAt)}</b><span class="badge ${v.status === 'ok' ? 'badge-success' : 'badge-danger'}">${v.status === 'ok' ? 'Сверено' : 'Отклонение'}</span></div><div>По месту: ${v.fieldValue} | АРМ: ${v.armValue} ${inst.unit}</div><div>Отклонение: ${v.deviation} (допуск ±${inst.tolerance})</div></div>`;
+                });
+            }
+            const container = document.getElementById('journalContainer');
+            container.innerHTML = `<div class="card"><h3>${inst.name} -- ${inst.type || ''}</h3><p>±${inst.tolerance} ${inst.unit || ''}</p></div>
+                <div class="card"><h3>${draft ? 'Черновик' : 'Новая сверка'}</h3>
+                    <div class="badge badge-info">Шаг 1: По месту</div>
+                    <div class="form-row"><label>Значение (${inst.unit})</label><input type="number" id="vFieldValue" value="${draft ? draft.fieldValue : ''}" step="0.001" oninput="jnSaveDraft('${instrumentId}')"></div>
+                    <div id="vFieldTime">${draft ? 'Начато: ' + formatDateTime(new Date(draft.startedAt)) : ''}</div>
+                    <div class="badge badge-info" style="margin-top:8px;">Шаг 2: АРМ</div>
+                    <div class="form-row"><label>Значение (${inst.unit})</label><input type="number" id="vArmValue" step="0.001" oninput="jnPreviewDev('${instrumentId}')"></div>
+                    <div id="deviationPreview" style="display:none; padding:6px; border-radius:4px;"></div>
+                    <button class="btn" onclick="jnCompleteVerification('${instrumentId}')">Зафиксировать</button>
+                    ${draft ? `<button class="btn btn-outline btn-sm" style="margin-top:4px;" onclick="jnClearDraft('${instrumentId}')">Удалить черновик</button>` : ''}
+                </div>${hist}`;
+        }
+
+        window.jnSaveDraft = (id) => {
+            const fv = parseFloat(document.getElementById('vFieldValue').value);
+            if (isNaN(fv)) return;
+            if (!jnVerificationDrafts[id]) jnVerificationDrafts[id] = { fieldValue: fv, startedAt: new Date().toISOString() };
+            else jnVerificationDrafts[id].fieldValue = fv;
+            document.getElementById('vFieldTime').textContent = 'Начато: ' + formatDateTime(new Date(jnVerificationDrafts[id].startedAt));
+        };
+
+        window.jnPreviewDev = (id) => {
+            const inst = jnInstruments.find(i => i.id === id);
+            if (!inst) return;
+            const fv = parseFloat(document.getElementById('vFieldValue').value);
+            const av = parseFloat(document.getElementById('vArmValue').value);
+            const prev = document.getElementById('deviationPreview');
+            if (isNaN(fv) || isNaN(av)) { prev.style.display = 'none'; return; }
+            const dev = Math.abs(fv - av).toFixed(3), ok = parseFloat(dev) <= inst.tolerance;
+            prev.style.display = 'block'; prev.style.background = ok ? '#E6F4EC' : '#FDECEC';
+            prev.innerHTML = `<b>${ok ? 'В допуске' : 'Отклонение'}</b> Отклонение: ${dev} ${inst.unit} (допуск ±${inst.tolerance})`;
+        };
+
+        window.jnCompleteVerification = (id) => {
+            const inst = jnInstruments.find(i => i.id === id);
+            if (!inst) return;
+            const fv = parseFloat(document.getElementById('vFieldValue').value);
+            const av = parseFloat(document.getElementById('vArmValue').value);
+            if (isNaN(fv)) { showToast('Введите значение по месту'); return; }
+            if (isNaN(av)) { showToast('Введите значение АРМ'); return; }
+            const dev = Math.abs(fv - av);
+            const status = dev <= inst.tolerance ? 'ok' : 'deviation';
+            if (!inst.verifications) inst.verifications = [];
+            inst.verifications.push({ id: jnGenId(), fieldValue: fv, armValue: av, deviation: parseFloat(dev.toFixed(3)), status, verifiedAt: new Date().toISOString() });
+            delete jnVerificationDrafts[id];
+            saveJnInstruments();
+            renderInstrumentDetail(id);
+            showToast(status === 'ok' ? 'Сверено' : 'Зафиксировано отклонение');
+        };
+
+        window.jnClearDraft = (id) => { delete jnVerificationDrafts[id]; renderInstrumentDetail(id); showToast('Черновик удалён'); };
+
+        function jnGenId() { return 'jn_' + Date.now() + '_' + Math.random().toString(36).substr(2, 6); }
+        function formatDateTime(iso) { if (!iso) return '--'; const d = new Date(iso); return d.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' }) + ' ' + d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' }); }
+        function effectiveVoid(baseH, level, solidSed) { return Math.max(0, baseH - level - (solidSed || 0)); }
+        function calculatePoints(tank, level, solidSediment) {
+            const B = tank.baseHeight, L = jnGlobalSettings.probeHeight, U = level, S = jnGlobalSettings.useSediment ? (solidSediment || 0) : 0;
+            if (!B || !U || U <= 0 || B <= 0) return null;
+            let pc, ratio;
+            if (U >= 2000) { pc = 3; ratio = '1:3:1'; }
+            else if (U >= 1000) { pc = 2; ratio = '1:1'; }
+            else { pc = 1; ratio = '--'; }
+            const det = [];
+            if (pc >= 1) det.push({ label: 'Верхняя (250 мм от уровня)', descent: Math.max(0, B - U + 250 + L), mark: U - 250 });
+            if (pc >= 3) { const el = U - S, mid = S + el / 2; det.push({ label: 'Средняя (середина эфф. уровня)', descent: Math.max(0, Math.round(B - mid + L / 2)), mark: Math.round(mid) }); }
+            if (pc >= 2 || pc === 1) { const bm = S + 250; det.push({ label: 'Нижняя (' + bm + ' мм от днища)', descent: Math.max(0, Math.round(B - bm + L)), mark: bm }); }
+            return { points: pc, ratio, details: det };
+        }
+
+        // ================= ЗАВЕРШЕНИЕ СМЕНЫ И PDF =================
+        function journalEndShift() {
+            if (!journalState.sessionActive) return;
+            const entries = journalState.journal || [];
+            if (entries.length === 0) { alert('Нет записей в журнале для формирования отчёта.'); return; }
+            const modal = document.createElement('div'); modal.className = 'modal-overlay';
+            modal.innerHTML = `<div class="modal"><h2>Итоговый журнал</h2>
+                <table class="docs-table"><tr><th>№</th><th>Начало</th><th>Конец</th><th>Действие</th><th>Результат</th></tr>
+                ${entries.map((e, i) => `<tr><td>${i + 1}</td><td>${e.startTime}</td><td>${e.endTime}</td><td>${e.path}</td><td>${e.value}</td></tr>`).join('')}</table>
+                <div style="display:flex; gap:10px; margin-top:16px;"><button class="btn" onclick="journalGeneratePDF()">Сформировать PDF</button><button class="btn btn-outline" onclick="this.closest('.modal-overlay').remove()">Отмена</button></div></div>`;
+            document.body.appendChild(modal);
+        }
+
+        window.journalGeneratePDF = async function() {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+            const dateStr = new Date().toLocaleDateString('ru-RU');
+            const filename = `${journalState.objectName}_${dateStr.replace(/\./g, '.')}_Смена${journalState.shift}.pdf`;
+            doc.setFontSize(14); doc.text('ОПЕРАТИВНЫЙ ЖУРНАЛ', 105, 15, null, null, 'center');
+            doc.setFontSize(10); doc.text(`Объект: ${journalState.objectName}`, 20, 25); doc.text(`Оператор товарный: ${journalState.operatorName}`, 20, 31); doc.text(`Смена № ${journalState.shift}`, 20, 37); doc.text(`Дата: ${dateStr}`, 20, 43);
+            let y = 55; doc.setFontSize(8);
+            ['№', 'Начало', 'Конец', 'Действие', 'Результат'].forEach((t, i) => doc.text(t, [20, 28, 45, 62, 120][i], y));
+            y += 5; doc.line(20, y, 190, y); y += 4;
+            journalState.journal.forEach((entry, i) => {
+                if (y > 270) { doc.addPage(); y = 20; }
+                doc.text(`${i + 1}`, 20, y); doc.text(entry.startTime, 28, y); doc.text(entry.endTime, 45, y); doc.text(entry.path, 62, y); doc.text(entry.value, 120, y); y += 6;
+            });
+            doc.text('Документ сформирован автоматически', 20, 285);
+            doc.save(filename);
+            sessionStorage.removeItem('activeSession');
+            journalState = { sessionActive: false, operatorName: '', objectName: '', shift: '', journal: [], currentView: 'tiles', currentNode: null, customInputActive: false };
+            document.querySelector('.modal-overlay')?.remove();
+            document.getElementById('endShiftBtn').style.display = 'none';
+            navigationStack.length = 0; navigationStack.push({ module: 'journal', screen: 'auth' }); updateGlobalBackButton();
+            showJournalAuth(); showToast('PDF сохранён. Смена завершена.');
+        };
+
+        document.getElementById('endShiftBtn').addEventListener('click', journalEndShift);
+
+       // ================= НЕФТЕГАЗОВЫЕ КАЛЬКУЛЯТОРЫ (полный код) =================
+        // Глобальные переменные
+        let calcModules = [];
+        let calcDragSourceIndex = null;
+
+        // Вспомогательные функции
+        function dotToComma(str) { if (str === undefined) return ""; return str.toString().replace(/\./g, ','); }
+        function commaToDot(str) { if (!str) return ""; return str.toString().replace(/,/g, '.'); }
+        function parseNumber(value) { if (!value) return NaN; return parseFloat(String(value).replace(/,/g, '.')); }
+        function saveLast(fieldId, value) { if (value) localStorage.setItem(fieldId + '_last', value); }
+        function getLast(fieldId, def) { return localStorage.getItem(fieldId + '_last') || def; }
+        function updatePlaceholder(fieldId, def) { const f = document.getElementById(fieldId); if (f) f.placeholder = dotToComma(getLast(fieldId, def)); }
+        function getFieldValue(fieldId) { const f = document.getElementById(fieldId); let v = f.value; if (v === "") v = f.placeholder; return parseNumber(v); }
+        function saveField(fieldId, def) { const f = document.getElementById(fieldId); let v = f.value; if (v === "") v = f.placeholder; saveLast(fieldId, commaToDot(v)); updatePlaceholder(fieldId, def); }
+        async function shareText(text, title) { if (navigator.share) { try { await navigator.share({ title, text }); } catch(e) {} } else { navigator.clipboard.writeText(text).then(() => alert("Скопировано")); } }
+        function formatDateTimeFull(d) { return d.toLocaleString('ru-RU', {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'}); }
+        function formatDuration(sec) { if (sec < 0) return "0 сек"; let h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = Math.floor(sec % 60); let parts = []; if (h > 0) parts.push(`${h} ч`); if (m > 0 || h > 0) parts.push(`${m} мин`); if (s > 0 && h === 0) parts.push(`${s} сек`); return parts.length ? parts.join(' ') : "0 сек"; }
+
+        function exportAllData() {
+            const allData = {};
+            for (let i = 0; i < localStorage.length; i++) { const key = localStorage.key(i); allData[key] = localStorage.getItem(key); }
+            const json = JSON.stringify(allData, null, 2); const blob = new Blob([json], { type: 'application/json' });
+            const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = `backup_${new Date().toISOString().slice(0,10)}.json`;
+            document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+            document.getElementById('dataStatus').innerHTML = 'Данные экспортированы';
+        }
+        function importAllData(event) {
+            const file = event.target.files[0]; if (!file) return; const reader = new FileReader();
+            reader.onload = function(e) { try { const data = JSON.parse(e.target.result); localStorage.clear(); for (const key in data) localStorage.setItem(key, data[key]); document.getElementById('dataStatus').innerHTML = 'Данные импортированы. Перезагрузка...'; setTimeout(() => location.reload(), 1500); } catch (err) { document.getElementById('dataStatus').innerHTML = 'Ошибка формата файла'; } };
+            reader.readAsText(file); event.target.value = '';
+        }
+        window.exportAllData = exportAllData; window.importAllData = importAllData;
+
+        const modulesData = [
+            { id: "sikn", title: "Изокинетичность СИКН", desc: "Расчёт min / max расхода", active: true, pageId: "page-sikn", build: null },
+            { id: "density", title: "Приведение плотности", desc: "ГОСТ Р 8.610-2004 | к 15°C и 20°C", active: true, pageId: "page-density", build: null },
+            { id: "scraper", title: "Очистное устройство", desc: "Расчёт времени прохода, пуска и скорости", active: true, pageId: "page-scraper", build: null },
+            { id: "weighted", title: "Средневзвешенное", desc: "Расчёт содержания компонента по массе", active: true, pageId: "page-weighted", build: null },
+            { id: "filltime", title: "Заполнение участка", desc: "Расчёт времени окончания и начала заполнения", active: true, pageId: "page-filltime", build: null },
+            { id: "bund", title: "Обвалование резервуара", desc: "Расчёт макс. объёма хранения и уровня налива", active: true, pageId: "page-bund", build: null },
+            { id: "ambar", title: "Объём амбара", desc: "Расчёт объёма трапециевидного помещения", active: true, pageId: "page-ambar", build: null },
+            { id: "mass", title: "Масса нефти в трубе", desc: "Расчёт массы нефти с учётом T и P", active: true, pageId: "page-mass", build: null },
+            { id: "pipeline", title: "Масса в трубопроводе", desc: "Длина, диаметр, плотность, T, P -> масса в тоннах", active: true, pageId: "page-pipeline", build: null },
+            { id: "neutralize", title: "Нейтрализация HNO3", desc: "Разбавление кислоты, сода, pH-контроль", active: true, pageId: "page-neutralize", build: null }
+        ];
+        let modules = [...modulesData];
+
+        function saveOrder() { localStorage.setItem('modules_order', JSON.stringify(modules.map(m => m.id))); }
+        function loadOrder() { const saved = localStorage.getItem('modules_order'); if (saved) { try { const order = JSON.parse(saved); const ordered = []; const map = new Map(modulesData.map(m => [m.id, m])); for (const id of order) { if (map.has(id)) { ordered.push(map.get(id)); map.delete(id); } } for (const m of map.values()) ordered.push(m); modules = ordered; } catch(e) {} } renderCalcGrid(); }
+        function renderCalcGrid() { const grid = document.getElementById('calculatorsGrid'); if (!grid) return; grid.innerHTML = ''; modules.forEach((m, idx) => { const card = document.createElement('div'); card.className = 'calc-card'; card.setAttribute('draggable', 'true'); card.innerHTML = `<div class="calc-title">${m.title}</div><div class="calc-desc">${m.desc}</div>`; card.addEventListener('dragstart', (e) => { calcDragSourceIndex = idx; e.target.classList.add('dragging'); }); card.addEventListener('dragend', (e) => { e.target.classList.remove('dragging'); calcDragSourceIndex = null; document.querySelectorAll('.calc-card').forEach(c => c.classList.remove('drag-over')); }); card.addEventListener('dragover', (e) => { e.preventDefault(); if (calcDragSourceIndex !== null && calcDragSourceIndex !== idx) { document.querySelectorAll('.calc-card').forEach(c => c.classList.remove('drag-over')); e.currentTarget.classList.add('drag-over'); } }); card.addEventListener('drop', (e) => { e.preventDefault(); if (calcDragSourceIndex !== null && calcDragSourceIndex !== idx) { const newModules = [...modules]; const [dragged] = newModules.splice(calcDragSourceIndex, 1); newModules.splice(idx, 0, dragged); modules = newModules; saveOrder(); renderCalcGrid(); } document.querySelectorAll('.calc-card').forEach(c => c.classList.remove('drag-over')); }); card.addEventListener('click', () => openCalcModule(m.id)); grid.appendChild(card); }); }
+
+        window.showHome = function() { document.querySelectorAll('#calculatorContainer .calcs-page').forEach(p => p.classList.remove('active')); const home = document.getElementById('page-home'); if (home) home.classList.add('active'); renderCalcGrid(); };
+        window.openCalcModule = function(id) { const m = modules.find(x => x.id === id); if (!m || !m.active) { alert("В разработке"); return; } document.querySelectorAll('#calculatorContainer .calcs-page').forEach(p => p.classList.remove('active')); const page = document.getElementById(m.pageId); if (page) page.classList.add('active'); if (m.build) m.build(); };
+
+        function buildCalcs() {
+            const calcContainer = document.getElementById('calculatorContainer');
+            if (!calcContainer) return;
+            calcContainer.innerHTML = `
+                <div class="calcs-page active" id="page-home"><div class="calcs-header"><h1>Нефтегазовые калькуляторы</h1><div class="header-sub">Инженерные расчёты для специалистов</div></div><div class="calcs-container"><div class="calculators-grid" id="calculatorsGrid"></div><div class="card" style="padding:16px; background:#f8fafc;"><h3>Управление данными</h3><div style="display:flex; gap:12px; flex-wrap:wrap;"><button class="btn btn-export" onclick="exportAllData()">Экспорт всех данных</button><button class="btn btn-import" onclick="document.getElementById('importFileInput').click()">Импорт данных</button></div><input type="file" id="importFileInput" accept=".json" onchange="importAllData(event)" style="display:none;"><div id="dataStatus" style="margin-top:12px;font-size:0.85rem;color:#64748b;"></div></div></div></div>
+                <div class="calcs-page" id="page-sikn"><div class="calcs-header"><button class="back-btn-calc" onclick="showHome()">← На главную</button><h1>Изокинетичность СИКН</h1><div class="header-sub">Расчёт min / max расхода</div></div><div class="calcs-container" id="sikn-container"></div></div>
+                <div class="calcs-page" id="page-density"><div class="calcs-header"><button class="back-btn-calc" onclick="showHome()">← На главную</button><h1>Приведение плотности нефти</h1><div class="header-sub">ГОСТ Р 8.610-2004 | к 15°C и 20°C</div></div><div class="calcs-container" id="density-container"></div></div>
+                <div class="calcs-page" id="page-scraper"><div class="calcs-header"><button class="back-btn-calc" onclick="showHome()">← На главную</button><h1>Очистное устройство (скребок)</h1><div class="header-sub">Расчёт времени прохода, пуска и скорости</div></div><div class="calcs-container" id="scraper-container"></div></div>
+                <div class="calcs-page" id="page-weighted"><div class="calcs-header"><button class="back-btn-calc" onclick="showHome()">← На главную</button><h1>Средневзвешенное содержание</h1><div class="header-sub">Расчёт смешивания компонента по массе</div></div><div class="calcs-container" id="weighted-container"></div></div>
+                <div class="calcs-page" id="page-filltime"><div class="calcs-header"><button class="back-btn-calc" onclick="showHome()">← На главную</button><h1>Заполнение участка</h1><div class="header-sub">Расчёт времени окончания и начала заполнения</div></div><div class="calcs-container" id="filltime-container"></div></div>
+                <div class="calcs-page" id="page-bund"><div class="calcs-header"><button class="back-btn-calc" onclick="showHome()">← На главную</button><h1>Обвалование резервуара</h1><div class="header-sub">Расчёт максимального объёма хранения и уровня налива</div></div><div class="calcs-container" id="bund-container"></div></div>
+                <div class="calcs-page" id="page-ambar"><div class="calcs-header"><button class="back-btn-calc" onclick="showHome()">← На главную</button><h1>Объём амбара</h1><div class="header-sub">Расчёт объёма трапециевидного помещения</div></div><div class="calcs-container" id="ambar-container"></div></div>
+                <div class="calcs-page" id="page-mass"><div class="calcs-header"><button class="back-btn-calc" onclick="showHome()">← На главную</button><h1>Масса нефти в трубопроводе</h1><div class="header-sub">Расчёт массы нефти с учётом T и P</div></div><div class="calcs-container" id="mass-container"></div></div>
+                <div class="calcs-page" id="page-pipeline"><div class="calcs-header"><button class="back-btn-calc" onclick="showHome()">← На главную</button><h1>Нефтепровод · Масса в тоннах</h1><div class="header-sub">Ввод длины, диаметра, плотности, T, P — масса в тоннах</div></div><div class="calcs-container" id="pipeline-container"></div></div>
+                <div class="calcs-page" id="page-neutralize"><div class="calcs-header"><button class="back-btn-calc" onclick="showHome()">← На главную</button><h1>Нейтрализация азотной кислоты</h1><div class="header-sub">Расчёт разбавления, соды и pH-контроля</div></div><div class="calcs-container" id="neutralize-container"></div></div>
+            `;
+            loadOrder();
+            // Привязка build-функций (после того, как все модули определены ниже)
+            modulesData[0].build = buildSiknPage;
+            modulesData[1].build = buildDensityPage;
+            modulesData[2].build = buildScraperPage;
+            modulesData[3].build = buildWeightedPage;
+            modulesData[4].build = buildFillTimePage;
+            modulesData[5].build = buildBundPage;
+            modulesData[6].build = buildAmbarPage;
+            modulesData[7].build = buildMassPage;
+            modulesData[8].build = buildPipelinePage;
+            modulesData[9].build = buildNeutralizePage;
+        }
+
+        // ========== МОДУЛЬ 1: СИКН ==========
+        let siknData = []; const SIKN_STORAGE = 'sikn_calculator_db';
+        function loadSiknData() { const stored = localStorage.getItem(SIKN_STORAGE); if (stored) { try { siknData = JSON.parse(stored); } catch(e) { siknData = []; } } if (!siknData.length) { siknData = [{ id: '1', name: 'СИКН-227 (НПС)', pzu: 0.85, diameter: 150 },{ id: '2', name: 'СИКН-45 (ЛПДС)', pzu: 1.2, diameter: 200 }]; saveSiknData(); } }
+        function saveSiknData() { localStorage.setItem(SIKN_STORAGE, JSON.stringify(siknData)); }
+        function calcSection(d) { const r = d / 2; return Math.PI * r * r; }
+        function updateSiknDisplay() { const sel = document.getElementById('siknSelect'); if (!sel) return; const item = siknData.find(d => d.id === sel.value); if (item) { document.getElementById('displayPZU').textContent = item.pzu; document.getElementById('displayD').textContent = item.diameter; document.getElementById('displayS').textContent = calcSection(item.diameter).toFixed(2); } }
+        function populateSiknSelect() { const sel = document.getElementById('siknSelect'); if (!sel) return; sel.innerHTML = ''; siknData.forEach(item => { const opt = document.createElement('option'); opt.value = item.id; opt.textContent = item.name; sel.appendChild(opt); }); updateSiknDisplay(); }
+        function calculateSikn() { const sel = document.getElementById('siknSelect'); const item = siknData.find(d => d.id === sel.value); if (!item) { alert('Выберите СИКН'); return; } const Q = parseFloat(document.getElementById('inputQ').value); if (isNaN(Q) || Q <= 0) { alert('Введите производительность'); return; } const S = calcSection(item.diameter); const coeff = item.pzu / S; const base = Q * coeff; const min = base / 2; const max = base * 2; const minLmin = min * 1000 / 60; const maxLmin = max * 1000 / 60; document.getElementById('minValue').textContent = dotToComma(min.toFixed(3)); document.getElementById('maxValue').textContent = dotToComma(max.toFixed(3)); document.getElementById('minValueLmin').textContent = dotToComma(minLmin.toFixed(2)); document.getElementById('maxValueLmin').textContent = dotToComma(maxLmin.toFixed(2)); document.getElementById('resultBox').style.display = 'block'; }
+        function renderSiknAdminList() { const c = document.getElementById('siknListContainer'); if (!c) return; if (!siknData.length) { c.innerHTML = '<div style="padding:16px;text-align:center;">Список пуст</div>'; return; } let h = ''; siknData.forEach(item => { h += `<div style="display:flex;align-items:center;background:#f8fafc;border-radius:18px;padding:12px 16px;margin-bottom:8px;"><div style="flex:1;"><strong>${item.name}</strong><br><span style="font-size:13px;">ПЗУ: ${item.pzu} | D: ${item.diameter} мм</span></div><button class="delete-sikn-btn" data-id="${item.id}" style="background:none;border:none;font-size:20px;cursor:pointer;color:#ef4444;">X</button><button class="edit-sikn-btn" data-id="${item.id}" style="background:none;border:none;font-size:20px;cursor:pointer;">Ред.</button></div>`; }); c.innerHTML = h; document.querySelectorAll('.delete-sikn-btn').forEach(b => b.addEventListener('click', e => { siknData = siknData.filter(d => d.id !== e.currentTarget.dataset.id); saveSiknData(); populateSiknSelect(); renderSiknAdminList(); clearSiknEditForm(); })); document.querySelectorAll('.edit-sikn-btn').forEach(b => b.addEventListener('click', e => { const item = siknData.find(d => d.id === e.currentTarget.dataset.id); if (item) { document.getElementById('editName').value = item.name; document.getElementById('editPZU').value = item.pzu; document.getElementById('editD').value = item.diameter; document.getElementById('editName').dataset.editingId = item.id; } })); }
+        function clearSiknEditForm() { document.getElementById('editName').value = ''; document.getElementById('editPZU').value = ''; document.getElementById('editD').value = ''; delete document.getElementById('editName').dataset.editingId; }
+        function saveSiknEdit() { const name = document.getElementById('editName').value.trim(); const pzu = parseFloat(document.getElementById('editPZU').value); const d = parseFloat(document.getElementById('editD').value); if (!name) { alert('Введите наименование'); return; } if (isNaN(pzu) || isNaN(d) || d <= 0) { alert('ПЗУ и диаметр > 0'); return; } const eid = document.getElementById('editName').dataset.editingId; if (eid) { const idx = siknData.findIndex(x => x.id === eid); if (idx !== -1) siknData[idx] = { ...siknData[idx], name, pzu, diameter: d }; } else { siknData.push({ id: Date.now() + '' + Math.random(), name, pzu, diameter: d }); } saveSiknData(); populateSiknSelect(); renderSiknAdminList(); clearSiknEditForm(); }
+        let isSiknAdmin = false;
+        function toggleSiknAdmin() { isSiknAdmin = !isSiknAdmin; document.getElementById('siknMain').classList.toggle('hidden', isSiknAdmin); document.getElementById('siknAdmin').classList.toggle('hidden', !isSiknAdmin); if (isSiknAdmin) renderSiknAdminList(); }
+        function buildSiknPage() { document.getElementById('sikn-container').innerHTML = `<div id="siknMain"><div class="card"><div class="card-title"><span>Выбор СИКН</span><button class="clear-btn" onclick="toggleSiknAdmin()" style="font-size:1.5rem;">Настр.</button></div><div class="input-group"><select id="siknSelect"></select></div><div class="readonly-field">ПЗУ: <span id="displayPZU">—</span></div><div class="readonly-field">Диаметр: <span id="displayD">—</span> мм</div><div class="readonly-field">Сечение: <span id="displayS">—</span> мм²</div><div class="input-group"><label>Производительность (м³/ч)</label><input type="number" id="inputQ" value="100" step="any"></div><button class="btn btn-primary" id="siknCalcBtn">Рассчитать min / max</button><div id="resultBox" class="result-card" style="margin-top:20px;display:none;"><div class="result-label">Результат (м³/ч)</div><div style="display:flex;justify-content:space-between;"><div>min<br><span style="font-size:28px;font-weight:700;" id="minValue">0.00</span></div><div>max<br><span style="font-size:28px;font-weight:700;" id="maxValue">0.00</span></div></div><div class="result-label" style="margin-top:16px;">Результат (л/мин)</div><div style="display:flex;justify-content:space-between;"><div>min<br><span style="font-size:28px;font-weight:700;" id="minValueLmin">0.00</span></div><div>max<br><span style="font-size:28px;font-weight:700;" id="maxValueLmin">0.00</span></div></div></div></div></div><div id="siknAdmin" class="hidden"><div class="card"><div style="display:flex;align-items:center;gap:12px;margin-bottom:20px;"><button class="clear-btn" onclick="toggleSiknAdmin()" style="font-size:1.8rem;">← Назад</button><h2 style="margin:0;">Справочник СИКН</h2></div><div class="input-group"><label>Наименование</label><input type="text" id="editName" placeholder="СИКН-..."></div><div class="input-group"><label>ПЗУ</label><input type="number" id="editPZU" step="any" placeholder="0.85"></div><div class="input-group"><label>Диаметр (мм)</label><input type="number" id="editD" step="any" placeholder="150"></div><div class="flex-row"><button class="btn-outline" id="saveSiknEditBtn" style="flex:2;">Сохранить</button><button class="btn-outline" id="clearSiknEditBtn" style="flex:1;">Отмена</button></div><div style="margin-top:24px;"><h3>Сохранённые СИКН</h3><div id="siknListContainer"></div><button class="btn-outline" id="addNewSiknBtn" style="margin-top:12px;">Добавить новый</button></div></div></div>`; loadSiknData(); populateSiknSelect(); document.getElementById('siknSelect').addEventListener('change', updateSiknDisplay); document.getElementById('siknCalcBtn').addEventListener('click', calculateSikn); document.getElementById('saveSiknEditBtn').addEventListener('click', saveSiknEdit); document.getElementById('clearSiknEditBtn').addEventListener('click', clearSiknEditForm); document.getElementById('addNewSiknBtn').addEventListener('click', clearSiknEditForm); window.toggleSiknAdmin = toggleSiknAdmin; }
+
+        // ========== МОДУЛЬ 2: ПЛОТНОСТЬ ==========
+        const COMPRESSIBILITY_D = 0.0007, K0 = 613.97226; let densityHistory = [], lastDensity = null;
+        function correctToAtmPressure(rho, P) { return P ? rho / (1 + COMPRESSIBILITY_D * P) : rho; }
+        function calcRho15AndAlpha(rho_t, t) { if (t === 15) { let a = K0 / (rho_t * rho_t); return { rho15: rho_t, alpha: a }; } let rho15 = rho_t; for (let i = 0; i < 15; i++) { let dt = t - 15, a = K0 / (rho15 * rho15); let exp = -a * dt * (1 + 0.8 * a * dt); let calc = rho15 * Math.exp(exp); let err = calc - rho_t; if (Math.abs(err) < 0.0001) break; let da = -2 * K0 / (rho15 * rho15 * rho15); let dexp = -dt * (1 + 1.6 * a * dt); let drho = Math.exp(exp) * (1 + rho15 * dexp * da); rho15 -= err / drho; if (rho15 < 600) rho15 = 600; if (rho15 > 1200) rho15 = 1200; } return { rho15, alpha: K0 / (rho15 * rho15) }; }
+        function calcRho20(rho15, a) { return rho15 * Math.exp(-a * 5 * (1 + 0.8 * a * 5)); }
+        function renderDensityHistory() { let h = densityHistory.length ? densityHistory.map(r => `<div class="history-item" onclick="loadDensityRecord(${r.id})"><div class="history-date">${r.timestamp}</div><div>${dotToComma(r.density)} кг/м³ → ${dotToComma(r.rho15.toFixed(1))} кг/м³</div></div>`).join('') : '<div style="padding:20px;text-align:center;">Нет истории</div>'; document.getElementById('densityHistory').innerHTML = h; }
+        window.loadDensityRecord = function(id) { let r = densityHistory.find(x => x.id === id); if (r) { document.getElementById('dens_in').value = dotToComma(r.density); document.getElementById('temp_in').value = dotToComma(r.temp); document.getElementById('press_in').value = dotToComma(r.pressure); calcDensity(); } };
+        window.calcDensity = function() { let dens = getFieldValue('dens_in'), temp = getFieldValue('temp_in'), press = getFieldValue('press_in'); if (isNaN(dens) || isNaN(temp)) { alert("Введите данные"); return; } if (isNaN(press)) press = 0; saveField('dens_in', "857,0"); saveField('temp_in', "30,0"); saveField('press_in', "0,0"); let rho_atm = correctToAtmPressure(dens, press); let { rho15, alpha } = calcRho15AndAlpha(rho_atm, temp); let rho20 = calcRho20(rho15, alpha); document.getElementById('dens_res15').innerHTML = dotToComma(rho15.toFixed(1)); document.getElementById('dens_res20').innerHTML = dotToComma(rho20.toFixed(1)); document.getElementById('dens_alpha').innerHTML = dotToComma(alpha.toFixed(6)) + ' °C⁻¹'; document.getElementById('dens_press_note').innerHTML = press ? `${dotToComma(dens)} → ${dotToComma(rho_atm)} кг/м³ (атм.)` : "атмосферное"; lastDensity = { dens, temp, press, rho15, rho20, alpha }; document.getElementById('shareDensity').style.display = 'flex'; densityHistory.unshift({ id: Date.now(), density: dens, temp, pressure: press, rho15, rho20, alpha, timestamp: new Date().toLocaleString() }); if (densityHistory.length > 20) densityHistory.pop(); localStorage.setItem('density_history', JSON.stringify(densityHistory)); renderDensityHistory(); };
+        function buildDensityPage() { document.getElementById('density-container').innerHTML = `<div class="card"><div class="card-title">Исходные данные</div><div class="input-group"><label>Плотность ρ(t,P) (кг/м³)</label><input type="text" id="dens_in" placeholder="857,0"></div><div class="input-group"><label>Температура t (°C)</label><input type="text" id="temp_in" placeholder="30,0"></div><div class="input-group"><label>Давление P (МПа)</label><input type="text" id="press_in" placeholder="0,0"></div><button class="btn btn-primary" onclick="calcDensity()">Рассчитать</button></div><div class="card"><div class="card-title">Результаты</div><div class="results-grid"><div class="result-card"><div class="result-label">Плотность при 15°C</div><div class="result-value" id="dens_res15">—</div></div><div class="result-card"><div class="result-label">Плотность при 20°C</div><div class="result-value" id="dens_res20">—</div></div></div><div class="detail-row"><span>Коэффициент α₁₅</span><span id="dens_alpha">—</span></div><div class="detail-row"><span>Поправка на давление</span><span id="dens_press_note">—</span></div><button class="btn btn-share" id="shareDensity" style="display:none;">Поделиться</button></div><div class="card"><div class="card-title"><span>История</span><button class="clear-btn" onclick="clearDensityHistory()">Очистить</button></div><div id="densityHistory"></div></div>`; updatePlaceholder('dens_in', "857,0"); updatePlaceholder('temp_in', "30,0"); updatePlaceholder('press_in', "0,0"); let saved = localStorage.getItem('density_history'); if (saved) { try { densityHistory = JSON.parse(saved); } catch(e) {} } renderDensityHistory(); document.getElementById('shareDensity')?.addEventListener('click', () => { if(lastDensity) shareText(`Приведение плотности\nИсходные: ${dotToComma(lastDensity.dens)} кг/м³ @ ${dotToComma(lastDensity.temp)}°C\nРезультаты: 15°C: ${dotToComma(lastDensity.rho15.toFixed(1))} кг/м³, 20°C: ${dotToComma(lastDensity.rho20.toFixed(1))} кг/м³`, "Плотность"); }); }
+        window.clearDensityHistory = function() { densityHistory = []; localStorage.removeItem('density_history'); renderDensityHistory(); };
+
+        // ========== МОДУЛЬ 3: СКРЕБОК ==========
+        let scraperHistory = [], speedChanges = [], lastScraperSpeed = null, lastScraperLaunch = null, lastVelocity = null;
+        function tonsPer2hToM3perHour(tons, dens) { return (tons / 2 * 1000) / dens; }
+        function calcScraperVelocity_mps(diam, flow) { if (diam <= 0 || flow <= 0) return 0; let r = (diam / 1000) / 2; let area = Math.PI * r * r; return (flow / 3600) / area; }
+        function renderScraperHistory() { let h = scraperHistory.length ? scraperHistory.map(r => `<div class="history-item" onclick="loadScraperRecord(${r.id})"><div class="history-date">${r.timestamp}</div><div>${r.mode}: ${r.result}</div></div>`).join('') : '<div style="padding:20px;text-align:center;">Нет истории</div>'; document.getElementById('scraperHistory').innerHTML = h; }
+        window.loadScraperRecord = function(id) { let r = scraperHistory.find(x => x.id === id); if (r && r.data) { if (r.mode === "С изменением скорости") { document.getElementById('startKmVar').value = dotToComma(r.data.startKm); document.getElementById('endKmVar').value = dotToComma(r.data.endKm); if (r.data.startDate) document.getElementById('startDateTime').value = r.data.startDate; calcSpeedChanges(); } else if (r.mode === "Расчёт пуска") { document.getElementById('startKmLaunch').value = dotToComma(r.data.startKm); document.getElementById('stopKmLaunch').value = dotToComma(r.data.stopKm); if (r.data.stopDate) document.getElementById('stopDateTimeLaunch').value = r.data.stopDate; calcLaunchTime(); } else if (r.mode === "Расчёт скорости") { document.getElementById('diamVelocity').value = dotToComma(r.data.diam); document.getElementById('flowVelocity').value = dotToComma(r.data.flow); calcVelocityFunc(); } } };
+        function saveScraperHistory(mode, data, result) { scraperHistory.unshift({ id: Date.now(), mode, data, result, timestamp: new Date().toLocaleString() }); if (scraperHistory.length > 20) scraperHistory.pop(); localStorage.setItem('scraper_history', JSON.stringify(scraperHistory)); renderScraperHistory(); }
+        function renderSpeedChanges() { let c = document.getElementById('speedChangesContainer'); if (!c) return; if (speedChanges.length === 0) { c.innerHTML = '<div style="padding:12px;text-align:center;">Нет изменений</div>'; return; } c.innerHTML = speedChanges.map((ch, i) => `<div class="speed-change-item"><input type="datetime-local" value="${ch.date}" data-idx="${i}" class="spd-date"><input type="text" value="${dotToComma(ch.flow)}" placeholder="т/2ч" data-idx="${i}" class="spd-flow"><button class="remove-speed-btn" data-idx="${i}">X</button></div>`).join(''); document.querySelectorAll('.spd-date').forEach(inp => inp.addEventListener('change', e => { speedChanges[e.target.dataset.idx].date = e.target.value; saveSpeedChanges(); })); document.querySelectorAll('.spd-flow').forEach(inp => inp.addEventListener('change', e => { let i = e.target.dataset.idx; speedChanges[i].flow = parseNumber(e.target.value); e.target.value = dotToComma(speedChanges[i].flow); saveSpeedChanges(); })); document.querySelectorAll('.remove-speed-btn').forEach(btn => btn.addEventListener('click', e => { speedChanges.splice(e.target.dataset.idx,1); renderSpeedChanges(); saveSpeedChanges(); })); }
+        function saveSpeedChanges() { localStorage.setItem('scraper_speedChanges', JSON.stringify(speedChanges)); }
+        function loadSpeedChanges() { let s = localStorage.getItem('scraper_speedChanges'); if(s) try { speedChanges = JSON.parse(s); } catch(e){} renderSpeedChanges(); }
+        window.calcSpeedChanges = function() { let startKm = getFieldValue('startKmVar'), endKm = getFieldValue('endKmVar'), startDate = document.getElementById('startDateTime').value; let diam = getFieldValue('diamMmVar'), baseFlow = getFieldValue('flowTonVar'), dens = getFieldValue('oilDensScraper'); if (isNaN(startKm) || isNaN(endKm) || endKm <= startKm) { alert("Километр финиша больше старта"); return; } if (isNaN(diam) || diam <= 0) { alert("Диаметр"); return; } if (isNaN(baseFlow) || baseFlow <= 0) { alert("Производительность"); return; } if (isNaN(dens) || dens <= 0) { alert("Плотность"); return; } saveField('startKmVar', "0,0"); saveField('endKmVar', "150,0"); saveField('diamMmVar', "820,0"); saveField('flowTonVar', "5000,0"); saveField('oilDensScraper', "855,0"); if (startDate) localStorage.setItem('startDateTime_last', startDate); let start = new Date(startDate); if (isNaN(start)) { alert("Дата старта"); return; } let intervals = [], sorted = [...speedChanges].sort((a,b)=>new Date(a.date)-new Date(b.date)); let prevTime = start, prevFlow = baseFlow; for (let i = 0; i <= sorted.length; i++) { let next = i < sorted.length ? new Date(sorted[i].date) : null; if (next && next <= prevTime) { if (next <= start) { prevFlow = sorted[i].flow; continue; } } if (next) { intervals.push({ start: prevTime, end: next, flow: prevFlow }); prevTime = next; prevFlow = sorted[i]?.flow; } else { intervals.push({ start: prevTime, end: null, flow: prevFlow }); } } let dist = (endKm - startKm) * 1000, curTime = new Date(start), final = null; for (let int of intervals) { if (dist <= 0) break; let flow_m3h = tonsPer2hToM3perHour(int.flow, dens); let v = calcScraperVelocity_mps(diam, flow_m3h); if (v <= 0.001) break; if (int.end) { let dur = (int.end - curTime) / 1000; let covered = v * dur; if (covered >= dist) { let need = dist / v; final = new Date(curTime.getTime() + need * 1000); dist = 0; break; } else { dist -= covered; curTime = new Date(int.end); } } else { let need = dist / v; final = new Date(curTime.getTime() + need * 1000); dist = 0; break; } } if (!final) { document.getElementById('speedResult').innerHTML = '<div class="result-card">Ошибка</div>'; return; } let dur = (final - start) / 1000; document.getElementById('speedResult').innerHTML = `<div class="results-grid"><div class="result-card"><div class="result-label">Время в пути</div><div class="result-value">${formatDuration(dur)}</div></div><div class="result-card"><div class="result-label">Прибытие</div><div class="result-value" style="font-size:1.2rem;">${formatDateTimeFull(final)}</div></div></div>`; document.getElementById('shareSpeedBtn').style.display = 'flex'; lastScraperSpeed = { startKm, endKm, startDate, diam, dens, baseFlow, final, dur }; saveScraperHistory("С изменением скорости", { startKm, endKm, startDate }, formatDateTimeFull(final)); };
+        window.calcLaunchTime = function() { let startKm = getFieldValue('startKmLaunch'), stopKm = getFieldValue('stopKmLaunch'), stopDate = document.getElementById('stopDateTimeLaunch').value; let diam = getFieldValue('diamLaunch'), flow = getFieldValue('flowLaunch'), dens = getFieldValue('oilDensLaunch'); if (isNaN(startKm) || isNaN(stopKm) || stopKm <= startKm) { alert("Километр остановки больше старта"); return; } if (isNaN(diam) || diam <= 0) { alert("Диаметр"); return; } if (isNaN(flow) || flow <= 0) { alert("Производительность"); return; } if (isNaN(dens) || dens <= 0) { alert("Плотность"); return; } saveField('startKmLaunch', "0,0"); saveField('stopKmLaunch', "120,0"); saveField('diamLaunch', "820,0"); saveField('flowLaunch', "5000,0"); saveField('oilDensLaunch', "855,0"); if (stopDate) localStorage.setItem('stopDateTimeLaunch_last', stopDate); let stop = new Date(stopDate); if (isNaN(stop)) { alert("Дата остановки"); return; } let dist = (stopKm - startKm) * 1000; let flow_m3h = tonsPer2hToM3perHour(flow, dens); let v = calcScraperVelocity_mps(diam, flow_m3h); if (v <= 0.001) { alert("Скорость слишком мала"); return; } let travel = dist / v; let launch = new Date(stop.getTime() - travel * 1000); document.getElementById('launchResult').innerHTML = `<div class="results-grid"><div class="result-card"><div class="result-label">Время ПУСКА</div><div class="result-value" style="font-size:1.2rem;">${formatDateTimeFull(launch)}</div></div><div class="result-card"><div class="result-label">Время в пути</div><div class="result-value">${formatDuration(travel)}</div></div></div><div class="detail-row"><span>Скорость</span><span>${dotToComma(v.toFixed(2))} м/с</span></div>`; document.getElementById('shareLaunchBtn').style.display = 'flex'; lastScraperLaunch = { startKm, stopKm, stopDate, diam, dens, flow, launch, travel, v }; saveScraperHistory("Расчёт пуска", { startKm, stopKm, stopDate }, formatDateTimeFull(launch)); };
+        window.calcVelocityFunc = function() { let diam = getFieldValue('diamVelocity'), flow = getFieldValue('flowVelocity'); if (isNaN(diam) || diam <= 0) { alert("Диаметр"); return; } if (isNaN(flow) || flow <= 0) { alert("Расход"); return; } saveField('diamVelocity', "820,0"); saveField('flowVelocity', "3500,0"); let v = calcScraperVelocity_mps(diam, flow); let v_kmh = v * 3.6; let r = (diam / 1000) / 2; let area = Math.PI * r * r; document.getElementById('velocityResult').innerHTML = `<div class="results-grid"><div class="result-card"><div class="result-label">Скорость</div><div class="result-value">${dotToComma(v.toFixed(2))} м/с</div><div>${dotToComma(v_kmh.toFixed(2))} км/ч</div></div><div class="result-card"><div class="result-label">Площадь сечения</div><div class="result-value">${dotToComma(area.toFixed(4))} м²</div></div></div>`; document.getElementById('shareVelocityBtn').style.display = 'flex'; lastVelocity = { diam, flow, v, v_kmh, area }; saveScraperHistory("Расчёт скорости", { diam, flow }, `${dotToComma(v.toFixed(2))} м/с`); };
+        function buildScraperPage() { document.getElementById('scraper-container').innerHTML = `<div class="card"><div class="tab-bar"><div class="tab active" data-tab="speed">Расчет по массе (за 2 часа)</div><div class="tab" data-tab="launch">Расчёт пуска</div><div class="tab" data-tab="velocity">Расчёт скорости по УЗР</div></div><div id="speed-tab" class="tab-pane active"><div class="card-title">Параметры участка</div><div class="input-group"><label>Километр старта (км):</label><input type="text" id="startKmVar" placeholder="0,0"></div><div class="input-group"><label>Километр финиша (км):</label><input type="text" id="endKmVar" placeholder="150,0"></div><div class="input-group"><label>Дата и время старта:</label><input type="datetime-local" id="startDateTime"></div><div class="card-title">Изменения скорости</div><div id="speedChangesContainer"></div><button class="add-speed-btn" id="addSpeedChange">+ Добавить изменение</button><div class="input-group"><label>Диаметр трубы (мм):</label><input type="text" id="diamMmVar" placeholder="820,0"></div><div class="input-group"><label>Плотность нефти (кг/м³):</label><input type="text" id="oilDensScraper" placeholder="855,0"></div><div class="input-group"><label>Базовая производительность (т/2ч):</label><input type="text" id="flowTonVar" placeholder="5000,0"></div><button class="btn btn-primary" id="calcSpeedBtn">Рассчитать</button><div id="speedResult"></div><button class="btn btn-share" id="shareSpeedBtn" style="display:none;">Поделиться</button></div><div id="launch-tab" class="tab-pane"><div class="card-title">Остановка на заданном километре</div><div class="input-group"><label>Километр старта (км):</label><input type="text" id="startKmLaunch" placeholder="0,0"></div><div class="input-group"><label>Километр остановки (км):</label><input type="text" id="stopKmLaunch" placeholder="120,0"></div><div class="input-group"><label>Дата и время остановки:</label><input type="datetime-local" id="stopDateTimeLaunch"></div><div class="input-group"><label>Диаметр трубы (мм):</label><input type="text" id="diamLaunch" placeholder="820,0"></div><div class="input-group"><label>Плотность нефти (кг/м³):</label><input type="text" id="oilDensLaunch" placeholder="855,0"></div><div class="input-group"><label>Производительность (т/2ч):</label><input type="text" id="flowLaunch" placeholder="5000,0"></div><button class="btn btn-primary" id="calcLaunchBtn">Рассчитать</button><div id="launchResult"></div><button class="btn btn-share" id="shareLaunchBtn" style="display:none;">Поделиться</button></div><div id="velocity-tab" class="tab-pane"><div class="card-title">Расчёт скорости по расходу</div><div class="input-group"><label>Диаметр трубы (мм):</label><input type="text" id="diamVelocity" placeholder="820,0"></div><div class="input-group"><label>Расход (м³/ч):</label><input type="text" id="flowVelocity" placeholder="3500,0"></div><button class="btn btn-primary" id="calcVelocityBtn">Рассчитать</button><div id="velocityResult"></div><button class="btn btn-share" id="shareVelocityBtn" style="display:none;">Поделиться</button></div></div><div class="card"><div class="card-title"><span>История</span><button class="clear-btn" onclick="clearScraperHistory()">Очистить</button></div><div id="scraperHistory"></div></div>`; updatePlaceholder('startKmVar', "0,0"); updatePlaceholder('endKmVar', "150,0"); updatePlaceholder('diamMmVar', "820,0"); updatePlaceholder('flowTonVar', "5000,0"); updatePlaceholder('oilDensScraper', "855,0"); updatePlaceholder('startKmLaunch', "0,0"); updatePlaceholder('stopKmLaunch', "120,0"); updatePlaceholder('diamLaunch', "820,0"); updatePlaceholder('flowLaunch', "5000,0"); updatePlaceholder('oilDensLaunch', "855,0"); updatePlaceholder('diamVelocity', "820,0"); updatePlaceholder('flowVelocity', "3500,0"); let sStart = localStorage.getItem('startDateTime_last'); if(sStart) document.getElementById('startDateTime').value = sStart; let sStop = localStorage.getItem('stopDateTimeLaunch_last'); if(sStop) document.getElementById('stopDateTimeLaunch').value = sStop; document.getElementById('startDateTime').addEventListener('change', () => { if(document.getElementById('startDateTime').value) localStorage.setItem('startDateTime_last', document.getElementById('startDateTime').value); }); document.getElementById('stopDateTimeLaunch').addEventListener('change', () => { if(document.getElementById('stopDateTimeLaunch').value) localStorage.setItem('stopDateTimeLaunch_last', document.getElementById('stopDateTimeLaunch').value); }); document.getElementById('addSpeedChange').addEventListener('click', () => { speedChanges.push({ date: new Date(Date.now() + 3600000).toISOString().slice(0,16), flow: 5000 }); renderSpeedChanges(); saveSpeedChanges(); }); document.getElementById('calcSpeedBtn').addEventListener('click', calcSpeedChanges); document.getElementById('calcLaunchBtn').addEventListener('click', calcLaunchTime); document.getElementById('calcVelocityBtn').addEventListener('click', calcVelocityFunc); document.getElementById('shareSpeedBtn').addEventListener('click', () => { if(lastScraperSpeed) shareText(`Скребок\nУчасток: ${dotToComma(lastScraperSpeed.startKm)}→${dotToComma(lastScraperSpeed.endKm)} км\nПрибытие: ${formatDateTimeFull(lastScraperSpeed.final)}\nВ пути: ${formatDuration(lastScraperSpeed.dur)}`, "Скребок"); }); document.getElementById('shareLaunchBtn').addEventListener('click', () => { if(lastScraperLaunch) shareText(`Скребок (пуск)\nУчасток: ${dotToComma(lastScraperLaunch.startKm)}→${dotToComma(lastScraperLaunch.stopKm)} км\nПуск: ${formatDateTimeFull(lastScraperLaunch.launch)}`, "Скребок пуск"); }); document.getElementById('shareVelocityBtn').addEventListener('click', () => { if(lastVelocity) shareText(`Скорость потока\nДиаметр: ${dotToComma(lastVelocity.diam)} мм\nРасход: ${dotToComma(lastVelocity.flow)} м³/ч\nСкорость: ${dotToComma(lastVelocity.v.toFixed(2))} м/с`, "Скорость"); }); let savedS = localStorage.getItem('scraper_history'); if(savedS) try { scraperHistory = JSON.parse(savedS); renderScraperHistory(); } catch(e){} loadSpeedChanges(); document.querySelectorAll('#scraper-container .tab').forEach(t => t.addEventListener('click', function() { let id = this.dataset.tab; document.querySelectorAll('#scraper-container .tab-pane').forEach(p => p.classList.remove('active')); document.getElementById(id + '-tab').classList.add('active'); document.querySelectorAll('#scraper-container .tab').forEach(t2 => t2.classList.remove('active')); this.classList.add('active'); })); }
+        window.clearScraperHistory = function() { scraperHistory = []; localStorage.removeItem('scraper_history'); renderScraperHistory(); };
+
+        // ========== МОДУЛЬ 4: СРЕДНЕВЗВЕШЕННОЕ ==========
+        let weightedRows = [{ mass: 1000, percent: 1.25 }, { mass: 850, percent: 0.42 }], weightedHistory = [], lastWeighted = null;
+        let componentList = ["Содержание серы, %", "Содержание воды, %", "Содержание парафина, %", "Содержание мехпримесей, %"];
+        function loadComponentList() { let s = localStorage.getItem('comp_list'); if(s) componentList = JSON.parse(s); renderComponentSelect(); }
+        function saveComponentList() { localStorage.setItem('comp_list', JSON.stringify(componentList)); }
+        function renderComponentSelect() { let sel = document.getElementById('compSelect'); if(sel) sel.innerHTML = componentList.map(c => `<option>${c}</option>`).join(''); }
+        function renderWeightedRows() { let h = weightedRows.map((r,i) => `<div class="weighted-row"><input type="text" placeholder="Масса, т" value="${dotToComma(r.mass)}" data-idx="${i}" class="w-mass"><input type="text" placeholder="Содержание, %" value="${dotToComma(r.percent)}" data-idx="${i}" class="w-perc"><button class="remove-row-btn" data-idx="${i}">X</button></div>`).join(''); document.getElementById('weightedRows').innerHTML = h; document.querySelectorAll('.w-mass').forEach(inp => inp.addEventListener('change', e => { let i = e.target.dataset.idx; weightedRows[i].mass = parseNumber(e.target.value); e.target.value = dotToComma(weightedRows[i].mass); saveWeightedRows(); })); document.querySelectorAll('.w-perc').forEach(inp => inp.addEventListener('change', e => { let i = e.target.dataset.idx; weightedRows[i].percent = parseNumber(e.target.value); e.target.value = dotToComma(weightedRows[i].percent); saveWeightedRows(); })); document.querySelectorAll('.remove-row-btn').forEach(btn => btn.addEventListener('click', e => { weightedRows.splice(e.target.dataset.idx,1); if(!weightedRows.length) weightedRows = [{mass:1000, percent:1.25}]; renderWeightedRows(); saveWeightedRows(); })); }
+        function saveWeightedRows() { localStorage.setItem('weighted_rows', JSON.stringify(weightedRows)); }
+        function loadWeightedRows() { let s = localStorage.getItem('weighted_rows'); if(s) try { weightedRows = JSON.parse(s); } catch(e){} renderWeightedRows(); }
+        function renderWeightedHistory() { let h = weightedHistory.length ? weightedHistory.map(r => `<div class="history-item" onclick="loadWeightedRecord(${r.id})"><div class="history-date">${r.timestamp}</div><div>${r.comp}: ${dotToComma(r.avg.toFixed(2))}%</div></div>`).join('') : '<div style="padding:20px;text-align:center;">Нет истории</div>'; document.getElementById('weightedHistory').innerHTML = h; }
+        window.loadWeightedRecord = function(id) { let r = weightedHistory.find(x => x.id === id); if(r) { weightedRows = r.rows; renderWeightedRows(); document.getElementById('compSelect').value = r.comp; calcWeighted(); } };
+        window.calcWeighted = function() { let comp = document.getElementById('compSelect').value || "Компонент"; let totalMass = 0, totalComp = 0; weightedRows.forEach(r => { let m = r.mass, p = r.percent; if(m>0 && !isNaN(p)) { totalMass += m; totalComp += m * p / 100; } }); if(!totalMass) { document.getElementById('weightedResult').innerHTML = '<div class="result-card">Нет данных</div>'; return; } let avg = totalComp / totalMass * 100; lastWeighted = { comp, rows: [...weightedRows], totalMass, totalComp, avg }; document.getElementById('shareWeighted').style.display = 'flex'; document.getElementById('weightedResult').innerHTML = `<div class="weighted-result"><div class="results-grid"><div class="result-card"><div class="result-label">Среднее</div><div class="result-value">${dotToComma(avg.toFixed(4))}%</div></div><div class="result-card"><div class="result-label">Общая масса</div><div class="result-value">${dotToComma(totalMass.toFixed(1))} т</div></div></div><div class="detail-row"><span>Общее количество ${comp}</span><span>${dotToComma(totalComp.toFixed(2))} т</span></div></div>`; weightedHistory.unshift({ id: Date.now(), comp, rows: weightedRows.map(r=>({mass:r.mass, percent:r.percent})), avg, totalMass, totalComp, timestamp: new Date().toLocaleString() }); if(weightedHistory.length > 20) weightedHistory.pop(); localStorage.setItem('weighted_history', JSON.stringify(weightedHistory)); renderWeightedHistory(); saveLast('selectedComp', comp); };
+        function buildWeightedPage() { document.getElementById('weighted-container').innerHTML = `<div class="card"><div class="card-title">Компонент</div><div class="component-select-group"><select id="compSelect"></select><input type="text" id="newComp" placeholder="Новый компонент"><button id="addCompBtn" class="btn-outline">+ Добавить</button></div></div><div class="card"><div class="card-title">Данные</div><div id="weightedRows"></div><button class="add-row-btn" id="addRowBtn">+ Добавить строку</button><button class="btn btn-primary" id="calcWeightedBtn" style="margin-top:20px;">Рассчитать</button><div id="weightedResult"></div><button class="btn btn-share" id="shareWeighted" style="display:none;">Поделиться</button></div><div class="card"><div class="card-title"><span>История</span><button class="clear-btn" onclick="clearWeightedHistory()">Очистить</button></div><div id="weightedHistory"></div></div>`; loadComponentList(); loadWeightedRows(); let saved = localStorage.getItem('weighted_history'); if(saved) try { weightedHistory = JSON.parse(saved); } catch(e){} renderWeightedHistory(); document.getElementById('addRowBtn')?.addEventListener('click', () => { weightedRows.push({mass:1000, percent:0.5}); renderWeightedRows(); saveWeightedRows(); }); document.getElementById('calcWeightedBtn')?.addEventListener('click', calcWeighted); document.getElementById('addCompBtn')?.addEventListener('click', () => { let n = document.getElementById('newComp').value.trim(); if(n && !componentList.includes(n)) { componentList.push(n); saveComponentList(); renderComponentSelect(); document.getElementById('newComp').value = ''; alert(`${n} добавлен`); } else alert("Введите новый компонент"); }); document.getElementById('shareWeighted')?.addEventListener('click', () => { if(lastWeighted) shareText(`Средневзвешенное (${lastWeighted.comp})\n${lastWeighted.rows.map((r,i)=>`${i+1}. ${dotToComma(r.mass)} т x ${dotToComma(r.percent)}%`).join('\n')}\n\nРезультат: ${dotToComma(lastWeighted.avg.toFixed(4))}%\nОбщая масса: ${dotToComma(lastWeighted.totalMass.toFixed(1))} т`, "Средневзвешенное"); }); }
+        window.clearWeightedHistory = function() { weightedHistory = []; localStorage.removeItem('weighted_history'); renderWeightedHistory(); };
+
+        // ========== МОДУЛЬ 5: ЗАПОЛНЕНИЕ УЧАСТКА ==========
+        let fillHistory = [], lastFillEnd = null, lastFillStart = null, lastFillDistance = null;
+        let flowChanges = [], distanceFlowChanges = [];
+        const DELTA_PRESSURE_MPA = 0.5, OIL_COMPRESSIBILITY_F = 0.0007;
+        function renderFlowChanges() { let c = document.getElementById('flowChangesContainer'); if (!c) return; if (flowChanges.length === 0) { c.innerHTML = '<div style="padding:12px;text-align:center;">Нет изменений</div>'; return; } c.innerHTML = flowChanges.map((ch, i) => `<div class="flow-change-item"><input type="datetime-local" value="${ch.date}" data-idx="${i}" class="flow-date"><input type="text" value="${dotToComma(ch.uzrOut)}" placeholder="УЗР выход" data-idx="${i}" class="flow-out"><input type="text" value="${dotToComma(ch.uzrIn)}" placeholder="УЗР вход" data-idx="${i}" class="flow-in"><button class="remove-flow-btn" data-idx="${i}">X</button></div>`).join(''); document.querySelectorAll('.flow-date').forEach(inp => inp.addEventListener('change', e => { flowChanges[e.target.dataset.idx].date = e.target.value; saveFlowChanges(); })); document.querySelectorAll('.flow-out').forEach(inp => inp.addEventListener('change', e => { let i = e.target.dataset.idx; flowChanges[i].uzrOut = parseNumber(e.target.value); e.target.value = dotToComma(flowChanges[i].uzrOut); saveFlowChanges(); })); document.querySelectorAll('.flow-in').forEach(inp => inp.addEventListener('change', e => { let i = e.target.dataset.idx; flowChanges[i].uzrIn = parseNumber(e.target.value); e.target.value = dotToComma(flowChanges[i].uzrIn); saveFlowChanges(); })); document.querySelectorAll('.remove-flow-btn').forEach(btn => btn.addEventListener('click', e => { flowChanges.splice(e.target.dataset.idx,1); renderFlowChanges(); saveFlowChanges(); })); }
+        function saveFlowChanges() { localStorage.setItem('fill_flowChanges', JSON.stringify(flowChanges)); }
+        function loadFlowChanges() { let s = localStorage.getItem('fill_flowChanges'); if(s) try { flowChanges = JSON.parse(s); } catch(e){} renderFlowChanges(); }
+        function renderDistanceFlowChanges() { let c = document.getElementById('distanceFlowChangesContainer'); if (!c) return; if (distanceFlowChanges.length === 0) { c.innerHTML = '<div style="padding:12px;text-align:center;">Нет изменений</div>'; return; } c.innerHTML = distanceFlowChanges.map((ch, i) => `<div class="flow-change-item"><input type="datetime-local" value="${ch.date}" data-idx="${i}" class="dist-flow-date"><input type="text" value="${dotToComma(ch.flow)}" placeholder="Расход, м³/ч" data-idx="${i}" class="dist-flow-rate"><button class="remove-flow-btn" data-idx="${i}">X</button></div>`).join(''); document.querySelectorAll('.dist-flow-date').forEach(inp => inp.addEventListener('change', e => { distanceFlowChanges[e.target.dataset.idx].date = e.target.value; saveDistanceFlowChanges(); })); document.querySelectorAll('.dist-flow-rate').forEach(inp => inp.addEventListener('change', e => { let i = e.target.dataset.idx; distanceFlowChanges[i].flow = parseNumber(e.target.value); e.target.value = dotToComma(distanceFlowChanges[i].flow); saveDistanceFlowChanges(); })); document.querySelectorAll('.remove-flow-btn').forEach(btn => btn.addEventListener('click', e => { distanceFlowChanges.splice(e.target.dataset.idx,1); renderDistanceFlowChanges(); saveDistanceFlowChanges(); })); }
+        function saveDistanceFlowChanges() { localStorage.setItem('fill_distanceFlowChanges', JSON.stringify(distanceFlowChanges)); }
+        function loadDistanceFlowChanges() { let s = localStorage.getItem('fill_distanceFlowChanges'); if(s) try { distanceFlowChanges = JSON.parse(s); } catch(e){} renderDistanceFlowChanges(); }
+        function renderFillHistory() { let h = fillHistory.length ? fillHistory.map(r => `<div class="history-item" onclick="loadFillRecord(${r.id})"><div class="history-date">${r.timestamp}</div><div>${r.mode}: ${r.result}</div></div>`).join('') : '<div style="padding:20px;text-align:center;">Нет истории</div>'; document.getElementById('fillHistory').innerHTML = h; }
+        window.loadFillRecord = function(id) { let r = fillHistory.find(x => x.id === id); if (r && r.data) { if (r.mode === "Расчёт окончания (с УЗР)") { document.getElementById('fillVolumeEnd').value = dotToComma(r.data.volume); document.getElementById('fillStartDate').value = r.data.startDate; document.getElementById('uzrOutStart').value = dotToComma(r.data.uzrOutStart); document.getElementById('uzrInStart').value = dotToComma(r.data.uzrInStart); if (r.data.flowChanges) { flowChanges = r.data.flowChanges; renderFlowChanges(); saveFlowChanges(); } calcFillEnd(); } else if (r.mode === "Расчёт начала") { document.getElementById('fillVolumeStart').value = dotToComma(r.data.volume); document.getElementById('fillEndDate').value = r.data.endDate; document.getElementById('fillRate').value = dotToComma(r.data.rate); calcFillStart(); } else if (r.mode === "Расчёт с дистанцией") { document.getElementById('distanceKm').value = dotToComma(r.data.distance); document.getElementById('distanceDiam').value = dotToComma(r.data.diam); document.getElementById('distanceVolume').value = dotToComma(r.data.volume); document.getElementById('distanceStartDate').value = r.data.startDate; document.getElementById('distanceFlowStart').value = dotToComma(r.data.flowStart); if (r.data.flowChanges) { distanceFlowChanges = r.data.flowChanges; renderDistanceFlowChanges(); saveDistanceFlowChanges(); } calcFillDistance(); } } };
+        function saveFillHistory(mode, data, result) { fillHistory.unshift({ id: Date.now(), mode, data, result, timestamp: new Date().toLocaleString() }); if (fillHistory.length > 20) fillHistory.pop(); localStorage.setItem('fill_history', JSON.stringify(fillHistory)); renderFillHistory(); }
+        window.calcFillEnd = function() { let volume = getFieldValue('fillVolumeEnd'), startDateStr = document.getElementById('fillStartDate').value; let startUzrOut = getFieldValue('uzrOutStart'), startUzrIn = getFieldValue('uzrInStart'); if (isNaN(volume) || volume <= 0) { alert("Введите объём"); return; } if (!startDateStr) { alert("Введите дату"); return; } if (isNaN(startUzrOut) || startUzrOut <= 0) { alert("Введите УЗР выход"); return; } if (isNaN(startUzrIn) || startUzrIn < 0) { alert("Введите УЗР вход"); return; } saveField('fillVolumeEnd', "5000,0"); saveField('uzrOutStart', "1200,0"); saveField('uzrInStart', "200,0"); if (startDateStr) localStorage.setItem('fillStartDate_last', startDateStr); let intervals = [], sorted = [...flowChanges].sort((a,b)=>new Date(a.date)-new Date(b.date)); let startDate = new Date(startDateStr), prevTime = startDate, prevOut = startUzrOut, prevIn = startUzrIn; for (let i = 0; i <= sorted.length; i++) { let next = i < sorted.length ? new Date(sorted[i].date) : null; if (next && next <= prevTime) { if (next <= startDate) { prevOut = sorted[i].uzrOut; prevIn = sorted[i].uzrIn; continue; } } if (next) { intervals.push({ start: prevTime, end: next, out: prevOut, in: prevIn }); prevTime = next; prevOut = sorted[i].uzrOut; prevIn = sorted[i].uzrIn; } else { intervals.push({ start: prevTime, end: null, out: prevOut, in: prevIn }); } } let remaining = volume, curTime = new Date(startDate), final = null, logs = []; for (let int of intervals) { if (remaining <= 0) break; let net = int.out - int.in; if (net <= 0) { logs.push(`Скорость 0, останов`); break; } if (int.end) { let hours = (int.end - curTime) / 3600000, can = net * hours; if (can >= remaining) { let need = remaining / net; final = new Date(curTime.getTime() + need * 3600000); logs.push(`Завершено ${formatDateTimeFull(final)}`); remaining = 0; break; } else { remaining -= can; curTime = new Date(int.end); logs.push(`${formatDateTimeFull(int.end)}: заполнено ${dotToComma(can)} м³, осталось ${dotToComma(remaining)} м³`); } } else { let need = remaining / net; final = new Date(curTime.getTime() + need * 3600000); logs.push(`Завершено ${formatDateTimeFull(final)}`); remaining = 0; break; } } if (!final) { document.getElementById('fillEndResult').innerHTML = '<div class="result-card">Ошибка</div>'; return; } let hours = (final - startDate) / 3600000, h = Math.floor(hours), m = Math.floor((hours - h) * 60); document.getElementById('fillEndResult').innerHTML = `<div class="results-grid"><div class="result-card"><div class="result-label">Время</div><div class="result-value">${h} ч ${m} мин</div></div><div class="result-card"><div class="result-label">Окончание</div><div class="result-value" style="font-size:1.2rem;">${formatDateTimeFull(final)}</div></div></div><div style="background:#f1f5f9;border-radius:16px;padding:12px;">${logs.map(l=>`<div style="font-size:0.8rem;">${l}</div>`).join('')}</div>`; document.getElementById('shareFillEndBtn').style.display = 'flex'; lastFillEnd = { volume, startDateStr, startUzrOut, startUzrIn, flowChanges: JSON.parse(JSON.stringify(flowChanges)), final, hours }; saveFillHistory("Расчёт окончания (с УЗР)", { volume, startDate: startDateStr, uzrOutStart: startUzrOut, uzrInStart: startUzrIn, flowChanges }, formatDateTimeFull(final)); };
+        window.calcFillStart = function() { let volume = getFieldValue('fillVolumeStart'), endDateStr = document.getElementById('fillEndDate').value, rate = getFieldValue('fillRate'); if (isNaN(volume) || volume <= 0) { alert("Введите объём"); return; } if (!endDateStr) { alert("Введите дату"); return; } if (isNaN(rate) || rate <= 0) { alert("Введите производительность"); return; } saveField('fillVolumeStart', "5000,0"); saveField('fillRate', "1000,0"); if (endDateStr) localStorage.setItem('fillEndDate_last', endDateStr); let hours = volume / rate, endDate = new Date(endDateStr), startDate = new Date(endDate.getTime() - hours * 3600000); let h = Math.floor(hours), m = Math.floor((hours - h) * 60); document.getElementById('fillStartResult').innerHTML = `<div class="results-grid"><div class="result-card"><div class="result-label">Время</div><div class="result-value">${h} ч ${m} мин</div></div><div class="result-card"><div class="result-label">Начало</div><div class="result-value" style="font-size:1.2rem;">${formatDateTimeFull(startDate)}</div></div></div>`; document.getElementById('shareFillStartBtn').style.display = 'flex'; lastFillStart = { volume, endDateStr, rate, hours, startDate }; saveFillHistory("Расчёт начала", { volume, endDate: endDateStr, rate }, formatDateTimeFull(startDate)); };
+        window.calcFillDistance = function() { let distance = getFieldValue('distanceKm'), diam = getFieldValue('distanceDiam'), volume = getFieldValue('distanceVolume'); let startDateStr = document.getElementById('distanceStartDate').value, startFlow = getFieldValue('distanceFlowStart'); if (isNaN(distance) || distance <= 0) { alert("Дистанция"); return; } if (isNaN(diam) || diam <= 0) { alert("Диаметр"); return; } if (isNaN(volume) || volume <= 0) { alert("Объём"); return; } if (!startDateStr) { alert("Дата начала"); return; } if (isNaN(startFlow) || startFlow <= 0) { alert("Расход"); return; } saveField('distanceKm', "207,0"); saveField('distanceDiam', "820,0"); saveField('distanceVolume', "5350,0"); saveField('distanceFlowStart', "450,0"); if (startDateStr) localStorage.setItem('distanceStartDate_last', startDateStr); let radius = (diam / 1000) / 2, pipeVolume = Math.PI * radius * radius * (distance * 1000); let compressVolume = pipeVolume * OIL_COMPRESSIBILITY_F * DELTA_PRESSURE_MPA; let totalVolume = compressVolume + volume; let intervals = [], sorted = [...distanceFlowChanges].sort((a,b)=>new Date(a.date)-new Date(b.date)); let startDate = new Date(startDateStr), prevTime = startDate, prevFlow = startFlow; for (let i = 0; i <= sorted.length; i++) { let next = i < sorted.length ? new Date(sorted[i].date) : null; if (next && next <= prevTime) { if (next <= startDate) { prevFlow = sorted[i].flow; continue; } } if (next) { intervals.push({ start: prevTime, end: next, flow: prevFlow }); prevTime = next; prevFlow = sorted[i]?.flow; } else { intervals.push({ start: prevTime, end: null, flow: prevFlow }); } } let remaining = totalVolume, curTime = new Date(startDate), final = null, logs = []; for (let int of intervals) { if (remaining <= 0) break; let flow = int.flow; if (flow <= 0) { logs.push(`Расход 0`); break; } if (int.end) { let hours = (int.end - curTime) / 3600000, can = flow * hours; if (can >= remaining) { let need = remaining / flow; final = new Date(curTime.getTime() + need * 3600000); logs.push(`Завершено ${formatDateTimeFull(final)}`); remaining = 0; break; } else { remaining -= can; curTime = new Date(int.end); logs.push(`${formatDateTimeFull(int.end)}: заполнено ${dotToComma(can)} м³, осталось ${dotToComma(remaining)} м³`); } } else { let need = remaining / flow; final = new Date(curTime.getTime() + need * 3600000); logs.push(`Завершено ${formatDateTimeFull(final)}`); remaining = 0; break; } } if (!final) { document.getElementById('distanceResult').innerHTML = '<div class="result-card">Ошибка</div>'; return; } let hours = (final - startDate) / 3600000, h = Math.floor(hours), m = Math.floor((hours - h) * 60); document.getElementById('distanceResult').innerHTML = `<div class="results-grid"><div class="result-card"><div class="result-label">Объём трубы</div><div class="result-value">${dotToComma(pipeVolume.toFixed(0))} м³</div></div><div class="result-card"><div class="result-label">Напрессовка</div><div class="result-value">${dotToComma(compressVolume.toFixed(0))} м³</div></div></div><div class="results-grid"><div class="result-card"><div class="result-label">Общий объём</div><div class="result-value">${dotToComma(totalVolume.toFixed(0))} м³</div></div><div class="result-card"><div class="result-label">Время</div><div class="result-value">${h} ч ${m} мин</div></div></div><div class="result-card"><div class="result-label">Окончание</div><div class="result-value" style="font-size:1.2rem;">${formatDateTimeFull(final)}</div></div><div style="background:#f1f5f9;border-radius:16px;padding:12px;margin-top:8px;">${logs.map(l=>`<div style="font-size:0.8rem;">${l}</div>`).join('')}</div>`; document.getElementById('shareDistanceBtn').style.display = 'flex'; lastFillDistance = { distance, diam, volume, startDateStr, startFlow, pipeVolume, compressVolume, totalVolume, final, hours, flowChanges: JSON.parse(JSON.stringify(distanceFlowChanges)) }; saveFillHistory("Расчёт с дистанцией", { distance, diam, volume, startDate: startDateStr, flowStart: startFlow, flowChanges: distanceFlowChanges }, formatDateTimeFull(final)); };
+        function buildFillTimePage() { document.getElementById('filltime-container').innerHTML = `<div class="card"><div class="tab-bar"><div class="tab active" data-tab="end">Расчёт окончания (УЗР)</div><div class="tab" data-tab="start">Расчёт начала</div><div class="tab" data-tab="distance">Расчёт с дистанцией</div></div><div id="end-tab" class="tab-pane active"><div class="card-title">Параметры</div><div class="input-group"><label>Объём (м³):</label><input type="text" id="fillVolumeEnd" placeholder="5000,0"></div><div class="input-group"><label>Начало:</label><input type="datetime-local" id="fillStartDate"></div><div class="input-group"><label>УЗР выход (м³/ч):</label><input type="text" id="uzrOutStart" placeholder="1200,0"></div><div class="input-group"><label>УЗР вход (м³/ч):</label><input type="text" id="uzrInStart" placeholder="200,0"></div><div class="card-title">Изменения расхода</div><div id="flowChangesContainer"></div><button class="add-flow-btn" id="addFlowChangeBtn">+ Добавить</button><button class="btn btn-primary" id="calcFillEndBtn" style="margin-top:20px;">Рассчитать</button><div id="fillEndResult"></div><button class="btn btn-share" id="shareFillEndBtn" style="display:none;">Поделиться</button></div><div id="start-tab" class="tab-pane"><div class="card-title">Параметры</div><div class="input-group"><label>Объём (м³):</label><input type="text" id="fillVolumeStart" placeholder="5000,0"></div><div class="input-group"><label>Окончание:</label><input type="datetime-local" id="fillEndDate"></div><div class="input-group"><label>Производительность (м³/ч):</label><input type="text" id="fillRate" placeholder="1000,0"></div><button class="btn btn-primary" id="calcFillStartBtn">Рассчитать</button><div id="fillStartResult"></div><button class="btn btn-share" id="shareFillStartBtn" style="display:none;">Поделиться</button></div><div id="distance-tab" class="tab-pane"><div class="card-title">Параметры участка</div><div class="input-group"><label>Дистанция (км):</label><input type="text" id="distanceKm" placeholder="207,0"></div><div class="input-group"><label>Диаметр (мм):</label><input type="text" id="distanceDiam" placeholder="820,0"></div><div class="input-group"><label>Объём заполнения (м³):</label><input type="text" id="distanceVolume" placeholder="5350,0"></div><div class="input-group"><label>Начало:</label><input type="datetime-local" id="distanceStartDate"></div><div class="input-group"><label>Расход (м³/ч):</label><input type="text" id="distanceFlowStart" placeholder="450,0"></div><div class="card-title">Изменения расхода</div><div id="distanceFlowChangesContainer"></div><button class="add-flow-btn" id="addDistanceFlowChangeBtn">+ Добавить</button><button class="btn btn-primary" id="calcDistanceBtn" style="margin-top:20px;">Рассчитать</button><div id="distanceResult"></div><button class="btn btn-share" id="shareDistanceBtn" style="display:none;">Поделиться</button></div></div><div class="card"><div class="card-title"><span>История</span><button class="clear-btn" onclick="clearFillHistory()">Очистить</button></div><div id="fillHistory"></div></div>`; updatePlaceholder('fillVolumeEnd', "5000,0"); updatePlaceholder('uzrOutStart', "1200,0"); updatePlaceholder('uzrInStart', "200,0"); updatePlaceholder('fillVolumeStart', "5000,0"); updatePlaceholder('fillRate', "1000,0"); updatePlaceholder('distanceKm', "207,0"); updatePlaceholder('distanceDiam', "820,0"); updatePlaceholder('distanceVolume', "5350,0"); updatePlaceholder('distanceFlowStart', "450,0"); let sStartF = localStorage.getItem('fillStartDate_last'); if(sStartF) document.getElementById('fillStartDate').value = sStartF; let sEndF = localStorage.getItem('fillEndDate_last'); if(sEndF) document.getElementById('fillEndDate').value = sEndF; let sDistF = localStorage.getItem('distanceStartDate_last'); if(sDistF) document.getElementById('distanceStartDate').value = sDistF; document.getElementById('fillStartDate').addEventListener('change', () => { if(document.getElementById('fillStartDate').value) localStorage.setItem('fillStartDate_last', document.getElementById('fillStartDate').value); }); document.getElementById('fillEndDate').addEventListener('change', () => { if(document.getElementById('fillEndDate').value) localStorage.setItem('fillEndDate_last', document.getElementById('fillEndDate').value); }); document.getElementById('distanceStartDate').addEventListener('change', () => { if(document.getElementById('distanceStartDate').value) localStorage.setItem('distanceStartDate_last', document.getElementById('distanceStartDate').value); }); document.getElementById('calcFillEndBtn').addEventListener('click', calcFillEnd); document.getElementById('calcFillStartBtn').addEventListener('click', calcFillStart); document.getElementById('calcDistanceBtn').addEventListener('click', calcFillDistance); document.getElementById('addFlowChangeBtn').addEventListener('click', () => { let d = new Date(); d.setHours(d.getHours()+6); flowChanges.push({ date: d.toISOString().slice(0,16), uzrOut: 1000, uzrIn: 200 }); renderFlowChanges(); saveFlowChanges(); }); document.getElementById('addDistanceFlowChangeBtn').addEventListener('click', () => { let d = new Date(); d.setHours(d.getHours()+6); distanceFlowChanges.push({ date: d.toISOString().slice(0,16), flow: 400 }); renderDistanceFlowChanges(); saveDistanceFlowChanges(); }); document.getElementById('shareFillEndBtn')?.addEventListener('click', () => { if(lastFillEnd) shareText(`Заполнение\nОбъём: ${dotToComma(lastFillEnd.volume)} м³\nОкончание: ${formatDateTimeFull(lastFillEnd.final)}`, "Заполнение"); }); document.getElementById('shareFillStartBtn')?.addEventListener('click', () => { if(lastFillStart) shareText(`Заполнение\nОбъём: ${dotToComma(lastFillStart.volume)} м³\nНачало: ${formatDateTimeFull(lastFillStart.startDate)}`, "Заполнение"); }); document.getElementById('shareDistanceBtn')?.addEventListener('click', () => { if(lastFillDistance) shareText(`Заполнение с дистанцией\nДистанция: ${dotToComma(lastFillDistance.distance)} км\nДиаметр: ${dotToComma(lastFillDistance.diam)} мм\nОбщий объём: ${dotToComma(lastFillDistance.totalVolume.toFixed(0))} м³\nОкончание: ${formatDateTimeFull(lastFillDistance.final)}`, "Заполнение"); }); let savedF = localStorage.getItem('fill_history'); if(savedF) try { fillHistory = JSON.parse(savedF); renderFillHistory(); } catch(e){} loadFlowChanges(); loadDistanceFlowChanges(); document.querySelectorAll('#filltime-container .tab').forEach(t => t.addEventListener('click', function() { let id = this.dataset.tab; document.querySelectorAll('#filltime-container .tab-pane').forEach(p => p.classList.remove('active')); document.getElementById(id + '-tab').classList.add('active'); document.querySelectorAll('#filltime-container .tab').forEach(t2 => t2.classList.remove('active')); this.classList.add('active'); })); }
+        window.clearFillHistory = function() { fillHistory = []; localStorage.removeItem('fill_history'); renderFillHistory(); };
+
+        // ========== МОДУЛЬ 6: ОБВАЛОВАНИЕ ==========
+        let bundHistory = [], lastBund = null;
+        function calculateBundVolume() { const wallType = document.querySelector('input[name="bundWallType"]:checked').value; const height = getFieldValue('bundHeight'); if (isNaN(height) || height <= 0) return null; const bottomLength = getFieldValue('bundBottomLength'); const bottomWidth = getFieldValue('bundBottomWidth'); if (isNaN(bottomLength) || isNaN(bottomWidth) || bottomLength <= 0 || bottomWidth <= 0) return null; const bottomArea = bottomLength * bottomWidth; if (wallType === 'vertical') return height * bottomArea; const topLength = getFieldValue('bundTopLength'); const topWidth = getFieldValue('bundTopWidth'); if (isNaN(topLength) || isNaN(topWidth) || topLength <= 0 || topWidth <= 0) return null; const topArea = topLength * topWidth; return (height / 3) * (bottomArea + topArea + Math.sqrt(bottomArea * topArea)); }
+        function calculateTankVolume() { const diameter = getFieldValue('bundTankDiameter'); const height = getFieldValue('bundHeight'); if (isNaN(diameter) || diameter <= 0) return 0; return Math.PI * (diameter/2) * (diameter/2) * height; }
+        function renderBundHistory() { let h = bundHistory.length ? bundHistory.map(r => `<div class="history-item" onclick="loadBundRecord(${r.id})"><div class="history-date">${r.timestamp}</div><div>${r.mode}: ${dotToComma(r.maxStorage)} м³</div></div>`).join('') : '<div style="padding:20px;text-align:center;">Нет истории</div>'; document.getElementById('bundHistory').innerHTML = h; }
+        window.loadBundRecord = function(id) { let r = bundHistory.find(x => x.id === id); if (r && r.data) { document.querySelector(`input[name="bundWallType"][value="${r.data.wallType}"]`).checked = true; document.getElementById('bundBottomLength').value = dotToComma(r.data.bottomLength); document.getElementById('bundBottomWidth').value = dotToComma(r.data.bottomWidth); if (r.data.topLength) document.getElementById('bundTopLength').value = dotToComma(r.data.topLength); if (r.data.topWidth) document.getElementById('bundTopWidth').value = dotToComma(r.data.topWidth); document.getElementById('bundHeight').value = dotToComma(r.data.height); document.getElementById('bundTankDiameter').value = dotToComma(r.data.tankDiameter); document.getElementById('bundVolumePerMm').value = dotToComma(r.data.volumePerMm); toggleBundWallInputs(); calcBund(); } };
+        function saveBundHistory(mode, data, maxStorage, maxLevel) { bundHistory.unshift({ id: Date.now(), mode, data, maxStorage, maxLevel, timestamp: new Date().toLocaleString() }); if (bundHistory.length > 20) bundHistory.pop(); localStorage.setItem('bund_history', JSON.stringify(bundHistory)); renderBundHistory(); }
+        window.calcBund = function() { const wallType = document.querySelector('input[name="bundWallType"]:checked').value; const bottomLength = getFieldValue('bundBottomLength'), bottomWidth = getFieldValue('bundBottomWidth'); let topLength = 0, topWidth = 0; if (wallType === 'sloped') { topLength = getFieldValue('bundTopLength'); topWidth = getFieldValue('bundTopWidth'); if (isNaN(topLength) || isNaN(topWidth) || topLength <= 0 || topWidth <= 0) { alert("Введите размеры по верху"); return; } } const height = getFieldValue('bundHeight'), tankDiameter = getFieldValue('bundTankDiameter'), volumePerMm = getFieldValue('bundVolumePerMm'); if (isNaN(bottomLength) || bottomLength <= 0 || isNaN(bottomWidth) || bottomWidth <= 0 || isNaN(height) || height <= 0 || isNaN(volumePerMm) || volumePerMm <= 0) { alert("Заполните все поля"); return; } saveField('bundBottomLength', "56,9"); saveField('bundBottomWidth', "43,7"); if (wallType === 'sloped') { saveField('bundTopLength', "64,1"); saveField('bundTopWidth', "51,7"); } saveField('bundHeight', "2,0"); saveField('bundTankDiameter', "28,4"); saveField('bundVolumePerMm', "1,633"); const bundVolume = calculateBundVolume(); if (bundVolume === null) { alert("Ошибка расчёта"); return; } const tankVolume = calculateTankVolume(); let maxStorage = bundVolume - tankVolume; let warningMsg = '', successMsg = ''; if (maxStorage <= 0) { warningMsg = 'Объём резервуара превышает объём обвалования!'; maxStorage = 0; } else if (tankVolume > 0) { successMsg = `Резервуар занимает ${(tankVolume/bundVolume*100).toFixed(1)}% объёма. Доступно: ${maxStorage.toFixed(2)} м³.`; } const maxLevelMm = maxStorage / volumePerMm; document.getElementById('bundVolumeValue').innerHTML = dotToComma(bundVolume.toFixed(2)); document.getElementById('tankVolumeValue').innerHTML = dotToComma(tankVolume.toFixed(2)); document.getElementById('maxStorageValue').innerHTML = dotToComma(maxStorage.toFixed(2)); document.getElementById('maxLevelValue').innerHTML = Math.floor(maxLevelMm); const w = document.getElementById('bundWarning'), s = document.getElementById('bundSuccess'); if (warningMsg) { w.style.display = 'block'; w.innerHTML = warningMsg; s.style.display = 'none'; } else { w.style.display = 'none'; if (successMsg) { s.style.display = 'block'; s.innerHTML = successMsg; } else s.style.display = 'none'; } document.getElementById('shareBundBtn').style.display = 'flex'; lastBund = { wallType, bottomLength, bottomWidth, topLength, topWidth, height, tankDiameter, volumePerMm, bundVolume, tankVolume, maxStorage, maxLevelMm }; saveBundHistory("Обвалование", { wallType, bottomLength, bottomWidth, topLength, topWidth, height, tankDiameter, volumePerMm }, maxStorage, maxLevelMm); document.getElementById('resultBund').style.display = 'block'; };
+        function toggleBundWallInputs() { const wallType = document.querySelector('input[name="bundWallType"]:checked').value; const slopedInputs = document.getElementById('bundSlopedInputs'); if (slopedInputs) slopedInputs.style.display = wallType === 'sloped' ? 'block' : 'none'; }
+        function buildBundPage() { document.getElementById('bund-container').innerHTML = `<div class="card"><div class="card-title">Форма обвалования</div><div class="radio-group"><label><input type="radio" name="bundWallType" value="sloped" checked> Наклонные (трапеция)</label><label><input type="radio" name="bundWallType" value="vertical"> Вертикальные</label></div><div class="input-row" style="display:flex;gap:12px;"><div class="input-group" style="flex:1;"><label>Длина по дну (м)</label><input type="text" id="bundBottomLength" placeholder="56,9"></div><div class="input-group" style="flex:1;"><label>Ширина по дну (м)</label><input type="text" id="bundBottomWidth" placeholder="43,7"></div></div><div id="bundSlopedInputs"><div class="input-row" style="display:flex;gap:12px;"><div class="input-group" style="flex:1;"><label>Длина по верху (м)</label><input type="text" id="bundTopLength" placeholder="64,1"></div><div class="input-group" style="flex:1;"><label>Ширина по верху (м)</label><input type="text" id="bundTopWidth" placeholder="51,7"></div></div></div><div class="input-group"><label>Высота обвалования (м)</label><input type="text" id="bundHeight" placeholder="2,0"></div></div><div class="card"><div class="card-title">Параметры резервуара</div><div class="input-row" style="display:flex;gap:12px;"><div class="input-group" style="flex:1;"><label>Диаметр резервуара (м)</label><input type="text" id="bundTankDiameter" placeholder="28,4"></div><div class="input-group" style="flex:1;"><label>Объём 1 мм налива (м³/мм)</label><input type="text" id="bundVolumePerMm" placeholder="1,633"></div></div><div class="info">Для РВС-1000 ~ 1,57 м³/мм, РВС-2000 ~ 3,14 м³/мм</div></div><button class="btn btn-primary" id="calcBundBtn">Рассчитать</button><div id="resultBund" class="card" style="display:none;margin-top:20px;"><div class="card-title">Результаты</div><div class="results-grid"><div class="result-card"><div class="result-label">Объём обвалования</div><div class="result-value" id="bundVolumeValue">0</div></div><div class="result-card"><div class="result-label">Объём резервуара</div><div class="result-value" id="tankVolumeValue">0</div></div><div class="result-card"><div class="result-label">Макс. объём хранения</div><div class="result-value" id="maxStorageValue">0</div></div><div class="result-card"><div class="result-label">Макс. уровень налива</div><div class="result-value" id="maxLevelValue">0</div><div class="unit">мм</div></div></div><div id="bundWarning" class="warning" style="display:none;"></div><div id="bundSuccess" class="success-info" style="display:none;"></div><button class="btn btn-share" id="shareBundBtn" style="display:none;">Поделиться</button></div><div class="card"><div class="card-title"><span>История</span><button class="clear-btn" onclick="clearBundHistory()">Очистить</button></div><div id="bundHistory"></div></div>`; updatePlaceholder('bundBottomLength', "56,9"); updatePlaceholder('bundBottomWidth', "43,7"); updatePlaceholder('bundTopLength', "64,1"); updatePlaceholder('bundTopWidth', "51,7"); updatePlaceholder('bundHeight', "2,0"); updatePlaceholder('bundTankDiameter', "28,4"); updatePlaceholder('bundVolumePerMm', "1,633"); document.querySelectorAll('input[name="bundWallType"]').forEach(radio => radio.addEventListener('change', toggleBundWallInputs)); document.getElementById('calcBundBtn').addEventListener('click', calcBund); document.getElementById('shareBundBtn')?.addEventListener('click', () => { if(lastBund) shareText(`Обвалование\nДно: ${dotToComma(lastBund.bottomLength)}x${dotToComma(lastBund.bottomWidth)} м\nВысота: ${dotToComma(lastBund.height)} м\nОбъём хранения: ${dotToComma(lastBund.maxStorage.toFixed(2))} м³\nУровень: ${Math.floor(lastBund.maxLevelMm)} мм`, "Обвалование"); }); let saved = localStorage.getItem('bund_history'); if(saved) try { bundHistory = JSON.parse(saved); renderBundHistory(); } catch(e){} toggleBundWallInputs(); calcBund(); }
+        window.clearBundHistory = function() { bundHistory = []; localStorage.removeItem('bund_history'); renderBundHistory(); };
+
+        // ========== МОДУЛЬ 7: АМБАР ==========
+        let ambarHistory = [], lastAmbar = null;
+        function getAreaAtHeight(ch, th, bl, bw, tl, tw) { if (th <= 0) return bl * bw; const r = ch / th; return (bl + (tl - bl) * r) * (bw + (tw - bw) * r); }
+        function calculateVolumeToHeight(fh, th, ba, ta, bl, bw, tl, tw) { if (fh <= 0) return 0; if (fh >= th) return (th / 3) * (ba + ta + Math.sqrt(ba * ta)); const ca = getAreaAtHeight(fh, th, bl, bw, tl, tw); return (fh / 3) * (ba + ca + Math.sqrt(ba * ca)); }
+        function renderAmbarHistory() { let h = ambarHistory.length ? ambarHistory.map(r => `<div class="history-item" onclick="loadAmbarRecord(${r.id})"><div class="history-date">${r.timestamp}</div><div>${r.mode}: ${dotToComma(r.volume)} м³</div></div>`).join('') : '<div style="padding:20px;text-align:center;">Нет истории</div>'; document.getElementById('ambarHistory').innerHTML = h; }
+        window.loadAmbarRecord = function(id) { let r = ambarHistory.find(x => x.id === id); if (r && r.data) { document.querySelector(`input[name="ambarWallType"][value="${r.data.wallType}"]`).checked = true; document.getElementById('ambarBottomLength').value = dotToComma(r.data.bottomLength); document.getElementById('ambarBottomWidth').value = dotToComma(r.data.bottomWidth); if (r.data.topLength) document.getElementById('ambarTopLength').value = dotToComma(r.data.topLength); if (r.data.topWidth) document.getElementById('ambarTopWidth').value = dotToComma(r.data.topWidth); document.getElementById('ambarTotalHeight').value = dotToComma(r.data.totalHeight); document.getElementById('ambarFillHeight').value = dotToComma(r.data.fillHeight); toggleAmbarInputs(); calcAmbar(); } };
+        function saveAmbarHistory(mode, data, volume) { ambarHistory.unshift({ id: Date.now(), mode, data, volume, timestamp: new Date().toLocaleString() }); if (ambarHistory.length > 20) ambarHistory.pop(); localStorage.setItem('ambar_history', JSON.stringify(ambarHistory)); renderAmbarHistory(); }
+        window.calcAmbar = function() { const wallType = document.querySelector('input[name="ambarWallType"]:checked').value; const bottomLength = getFieldValue('ambarBottomLength'), bottomWidth = getFieldValue('ambarBottomWidth'); let topLength = 0, topWidth = 0; if (wallType === 'sloped') { topLength = getFieldValue('ambarTopLength'); topWidth = getFieldValue('ambarTopWidth'); if (isNaN(topLength) || isNaN(topWidth) || topLength <= 0 || topWidth <= 0) { alert("Введите размеры по верху"); return; } } const totalHeight = getFieldValue('ambarTotalHeight'); let fillHeightMm = getFieldValue('ambarFillHeight'); if (isNaN(bottomLength) || bottomLength <= 0 || isNaN(bottomWidth) || bottomWidth <= 0 || isNaN(totalHeight) || totalHeight <= 0 || isNaN(fillHeightMm) || fillHeightMm < 0) { alert("Заполните все поля"); return; } saveField('ambarBottomLength', "56,9"); saveField('ambarBottomWidth', "43,7"); if (wallType === 'sloped') { saveField('ambarTopLength', "64,1"); saveField('ambarTopWidth', "51,7"); } saveField('ambarTotalHeight', "2,0"); saveField('ambarFillHeight', "1150"); const bottomArea = bottomLength * bottomWidth; let volume, fillHeightM = fillHeightMm / 1000, warningMsg = '', displayHeight = `${dotToComma(fillHeightMm)} мм`; if (fillHeightM > totalHeight) { warningMsg = `Высота налива (${displayHeight}) превышает общую высоту (${dotToComma(totalHeight)} м). Расчёт для максимальной высоты.`; fillHeightM = totalHeight; displayHeight = `${dotToComma(totalHeight)} м (максимум)`; } if (wallType === 'vertical') { volume = bottomArea * fillHeightM; } else { volume = calculateVolumeToHeight(fillHeightM, totalHeight, bottomArea, topLength*topWidth, bottomLength, bottomWidth, topLength, topWidth); } document.getElementById('ambarVolumeValue').innerHTML = dotToComma(volume.toFixed(3)); document.getElementById('ambarDisplayHeight').innerHTML = displayHeight; const w = document.getElementById('ambarWarning'); if (warningMsg) { w.style.display = 'block'; w.innerHTML = warningMsg; } else { w.style.display = 'none'; } document.getElementById('shareAmbarBtn').style.display = 'flex'; document.getElementById('resultAmbar').style.display = 'block'; lastAmbar = { wallType, bottomLength, bottomWidth, topLength, topWidth, totalHeight, fillHeightMm, volume }; saveAmbarHistory("Объём амбара", { wallType, bottomLength, bottomWidth, topLength, topWidth, totalHeight, fillHeight: fillHeightMm }, volume); };
+        function toggleAmbarInputs() { const wallType = document.querySelector('input[name="ambarWallType"]:checked').value; const slopedInputs = document.getElementById('ambarSlopedInputs'); if (slopedInputs) slopedInputs.style.display = wallType === 'sloped' ? 'block' : 'none'; }
+        function buildAmbarPage() { document.getElementById('ambar-container').innerHTML = `<div class="card"><div class="card-title">Геометрия помещения</div><div class="radio-group"><label><input type="radio" name="ambarWallType" value="sloped" checked> Наклонные (трапеция)</label><label><input type="radio" name="ambarWallType" value="vertical"> Вертикальные (прямоугольник)</label></div><div class="input-row" style="display:flex;gap:12px;"><div class="input-group" style="flex:1;"><label>Длина по дну (м)</label><input type="text" id="ambarBottomLength" placeholder="56,9"></div><div class="input-group" style="flex:1;"><label>Ширина по дну (м)</label><input type="text" id="ambarBottomWidth" placeholder="43,7"></div></div><div id="ambarSlopedInputs"><div class="input-row" style="display:flex;gap:12px;"><div class="input-group" style="flex:1;"><label>Длина по верху (м)</label><input type="text" id="ambarTopLength" placeholder="64,1"></div><div class="input-group" style="flex:1;"><label>Ширина по верху (м)</label><input type="text" id="ambarTopWidth" placeholder="51,7"></div></div></div><div class="input-group"><label>Общая высота помещения (м)</label><input type="text" id="ambarTotalHeight" placeholder="2,0"></div><div class="input-group"><label>Высота налива (мм)</label><input type="text" id="ambarFillHeight" placeholder="1150"></div><div class="info">Пример: 1150 мм = 1,15 м</div></div><button class="btn btn-primary" id="calcAmbarBtn">Рассчитать объём</button><div id="resultAmbar" class="card" style="display:none;margin-top:20px;"><div class="card-title">Результаты</div><div class="result-volume"><div class="result-value" id="ambarVolumeValue">0</div><div class="unit">м³</div><div class="label">при заданной высоте налива</div></div><div>Высота налива: <strong id="ambarDisplayHeight">0</strong></div><div id="ambarWarning" class="warning" style="display:none;"></div><button class="btn btn-share" id="shareAmbarBtn" style="display:none;margin-top:15px;">Поделиться</button></div><div class="card"><div class="card-title"><span>История</span><button class="clear-btn" onclick="clearAmbarHistory()">Очистить</button></div><div id="ambarHistory"></div></div>`; updatePlaceholder('ambarBottomLength', "56,9"); updatePlaceholder('ambarBottomWidth', "43,7"); updatePlaceholder('ambarTopLength', "64,1"); updatePlaceholder('ambarTopWidth', "51,7"); updatePlaceholder('ambarTotalHeight', "2,0"); updatePlaceholder('ambarFillHeight', "1150"); document.querySelectorAll('input[name="ambarWallType"]').forEach(radio => radio.addEventListener('change', toggleAmbarInputs)); document.getElementById('calcAmbarBtn').addEventListener('click', calcAmbar); document.getElementById('shareAmbarBtn')?.addEventListener('click', () => { if(lastAmbar) shareText(`Объём амбара\nДно: ${dotToComma(lastAmbar.bottomLength)}x${dotToComma(lastAmbar.bottomWidth)} м\nВысота налива: ${dotToComma(lastAmbar.fillHeightMm)} мм\nОбъём: ${dotToComma(lastAmbar.volume.toFixed(3))} м³`, "Объём амбара"); }); let saved = localStorage.getItem('ambar_history'); if(saved) try { ambarHistory = JSON.parse(saved); renderAmbarHistory(); } catch(e){} toggleAmbarInputs(); calcAmbar(); }
+        window.clearAmbarHistory = function() { ambarHistory = []; localStorage.removeItem('ambar_history'); renderAmbarHistory(); };
+
+        // ========== МОДУЛЬ 8: МАССА НЕФТИ ==========
+        let massHistory = [], lastMass = null;
+        const BETA_T = 0.0007, BETA_P = 1e-9;
+        function computeVolumeM3(lengthKm, diameterMm) { return Math.PI * (diameterMm/2000) * (diameterMm/2000) * lengthKm * 1000; }
+        function computeFinalDensity(rho0, deltaT, deltaP_MPa, deltaRhoDirect) { let tempFactor = 1 - BETA_T * deltaT; let deltaP_Pa = deltaP_MPa * 1e6; let pressFactor = 1 + BETA_P * deltaP_Pa; let densityAfterTP = rho0 * tempFactor * pressFactor; let finalDensity = densityAfterTP + deltaRhoDirect; if (finalDensity < 400) finalDensity = 400; if (finalDensity > 1200) finalDensity = 1200; return finalDensity; }
+        function renderMassHistory() { let h = massHistory.length ? massHistory.map(r => `<div class="history-item" onclick="loadMassRecord(${r.id})"><div class="history-date">${r.timestamp}</div><div>${r.mode}: ${dotToComma(r.mass)} т</div></div>`).join('') : '<div style="padding:20px;text-align:center;">Нет истории</div>'; document.getElementById('massHistory').innerHTML = h; }
+        window.loadMassRecord = function(id) { let r = massHistory.find(x => x.id === id); if (r && r.data) { document.getElementById('massLength').value = dotToComma(r.data.length); document.getElementById('massDiameter').value = dotToComma(r.data.diameter); document.getElementById('massRhoBase').value = dotToComma(r.data.rhoBase); document.getElementById('massDeltaT').value = dotToComma(r.data.deltaT); document.getElementById('massDeltaP').value = dotToComma(r.data.deltaP); document.getElementById('massDeltaRho').value = dotToComma(r.data.deltaRho); calcMass(); } };
+        window.calcMass = function() { let lengthKm = getFieldValue('massLength'), diameterMm = getFieldValue('massDiameter'), rho0 = getFieldValue('massRhoBase'); let deltaT = getFieldValue('massDeltaT'), deltaP_MPa = getFieldValue('massDeltaP'), deltaRho = getFieldValue('massDeltaRho'); if (isNaN(lengthKm) || lengthKm <= 0 || isNaN(diameterMm) || diameterMm <= 0 || isNaN(rho0) || rho0 <= 0) { alert("Заполните основные поля"); return; } if (isNaN(deltaT)) deltaT = 0; if (isNaN(deltaP_MPa)) deltaP_MPa = 0; if (isNaN(deltaRho)) deltaRho = 0; saveField('massLength', "343,0"); saveField('massDiameter', "800,0"); saveField('massRhoBase', "850,0"); saveField('massDeltaT', "0,0"); saveField('massDeltaP', "0,0"); saveField('massDeltaRho', "0,0"); let volumeM3 = computeVolumeM3(lengthKm, diameterMm); let finalDensity = computeFinalDensity(rho0, deltaT, deltaP_MPa, deltaRho); let baseDensity = computeFinalDensity(rho0, 0, 0, 0); let baseMassTon = baseDensity * volumeM3 / 1000; let finalMassTon = finalDensity * volumeM3 / 1000; let deltaMassTon = finalMassTon - baseMassTon; let deltaPercent = (deltaMassTon / baseMassTon) * 100; document.getElementById('massFinalMass').innerHTML = dotToComma(finalMassTon.toFixed(1)) + ' т'; document.getElementById('massVolumeValue').innerHTML = dotToComma(volumeM3.toFixed(0)) + ' м³'; document.getElementById('massFinalDensity').innerHTML = dotToComma(finalDensity.toFixed(1)) + ' кг/м³'; document.getElementById('massBaseMass').innerHTML = dotToComma(baseMassTon.toFixed(1)) + ' т'; document.getElementById('massDeltaValue').innerHTML = `${deltaMassTon >= 0 ? '+' : ''}${dotToComma(deltaMassTon.toFixed(1))} т`; document.getElementById('massDeltaPercent').innerHTML = `${deltaPercent >= 0 ? '+' : ''}${dotToComma(deltaPercent.toFixed(2))} %`; document.getElementById('shareMassBtn').style.display = 'flex'; document.getElementById('resultMass').style.display = 'block'; lastMass = { lengthKm, diameterMm, rho0, deltaT, deltaP_MPa, deltaRho, volumeM3, finalDensity, finalMassTon }; massHistory.unshift({ id: Date.now(), mode: "Масса нефти", data: { length: lengthKm, diameter: diameterMm, rhoBase: rho0, deltaT, deltaP: deltaP_MPa, deltaRho }, mass: finalMassTon, timestamp: new Date().toLocaleString() }); if (massHistory.length > 20) massHistory.pop(); localStorage.setItem('mass_history', JSON.stringify(massHistory)); renderMassHistory(); };
+        function buildMassPage() { document.getElementById('mass-container').innerHTML = `<div class="card"><div class="card-title">Геометрия трубы</div><div class="input-row" style="display:flex;gap:12px;"><div class="input-group" style="flex:1;"><label>Длина (км)</label><input type="text" id="massLength" placeholder="343,0"></div><div class="input-group" style="flex:1;"><label>Диаметр (мм)</label><input type="text" id="massDiameter" placeholder="800,0"></div></div></div><div class="card"><div class="card-title">Параметры нефти</div><div class="input-group"><label>Исходная плотность ρ₀ (кг/м³)</label><input type="text" id="massRhoBase" placeholder="850,0"></div><div class="input-row" style="display:flex;gap:12px;"><div class="input-group" style="flex:1;"><label>ΔT (°C)</label><input type="text" id="massDeltaT" placeholder="0,0"></div><div class="input-group" style="flex:1;"><label>ΔP (МПа)</label><input type="text" id="massDeltaP" placeholder="0,0"></div></div><div class="input-group"><label>Прямое изменение Δρ (кг/м³)</label><input type="text" id="massDeltaRho" placeholder="0,0"></div><div class="coeff-badge">βₜ = 0,0007 1/°C | βₚ = 1x10⁻⁹ 1/Па</div></div><div style="display:flex;gap:12px;margin-bottom:20px;"><button class="btn btn-primary" id="calcMassBtn" style="flex:1;">Рассчитать массу</button><button class="btn-outline" id="resetMassBtn" style="flex:0;">Сброс</button></div><div id="resultMass" class="card" style="display:none;"><div class="card-title">Результаты</div><div class="mass-main-box"><div><div class="mass-value" id="massFinalMass">0 т</div></div><div><div class="delta-mass" id="massDeltaValue">0 т</div><div id="massDeltaPercent">(0,00 %)</div></div></div><div class="detail-row"><span>Объём трубы</span><span id="massVolumeValue">--</span></div><div class="detail-row"><span>Итоговая плотность</span><span id="massFinalDensity">--</span></div><div class="detail-row"><span>Базовая масса</span><span id="massBaseMass">--</span></div><button class="btn btn-share" id="shareMassBtn" style="display:none;">Поделиться</button></div><div class="card"><div class="card-title"><span>История</span><button class="clear-btn" onclick="clearMassHistory()">Очистить</button></div><div id="massHistory"></div></div>`; updatePlaceholder('massLength', "343,0"); updatePlaceholder('massDiameter', "800,0"); updatePlaceholder('massRhoBase', "850,0"); updatePlaceholder('massDeltaT', "0,0"); updatePlaceholder('massDeltaP', "0,0"); updatePlaceholder('massDeltaRho', "0,0"); document.getElementById('calcMassBtn').addEventListener('click', calcMass); document.getElementById('resetMassBtn').addEventListener('click', () => { document.getElementById('massLength').value = ''; document.getElementById('massDiameter').value = ''; document.getElementById('massRhoBase').value = ''; document.getElementById('massDeltaT').value = ''; document.getElementById('massDeltaP').value = ''; document.getElementById('massDeltaRho').value = ''; updatePlaceholder('massLength', "343,0"); updatePlaceholder('massDiameter', "800,0"); updatePlaceholder('massRhoBase', "850,0"); updatePlaceholder('massDeltaT', "0,0"); updatePlaceholder('massDeltaP', "0,0"); updatePlaceholder('massDeltaRho', "0,0"); calcMass(); }); document.getElementById('shareMassBtn')?.addEventListener('click', () => { if(lastMass) shareText(`Масса нефти\nДлина: ${dotToComma(lastMass.lengthKm)} км\nДиаметр: ${dotToComma(lastMass.diameterMm)} мм\nМасса: ${dotToComma(lastMass.finalMassTon.toFixed(1))} т`, "Масса нефти"); }); let saved = localStorage.getItem('mass_history'); if(saved) try { massHistory = JSON.parse(saved); renderMassHistory(); } catch(e){} calcMass(); }
+        window.clearMassHistory = function() { massHistory = []; localStorage.removeItem('mass_history'); renderMassHistory(); };
+
+        // ========== МОДУЛЬ 9: МАССА В ТРУБОПРОВОДЕ ==========
+        let pipelineHistory = [], lastPipeline = null;
+        function renderPipelineHistory() { let h = pipelineHistory.length ? pipelineHistory.map(r => `<div class="history-item" onclick="loadPipelineRecord(${r.id})"><div class="history-date">${r.timestamp}</div><div>${r.mode}: ${dotToComma(r.mass)} т</div></div>`).join('') : '<div style="padding:20px;text-align:center;">Нет истории</div>'; document.getElementById('pipelineHistory').innerHTML = h; }
+        window.loadPipelineRecord = function(id) { let r = pipelineHistory.find(x => x.id === id); if (r && r.data) { document.getElementById('pipeLength').value = dotToComma(r.data.length); document.getElementById('pipeDiameter').value = dotToComma(r.data.diameter); document.getElementById('pipeRhoBase').value = dotToComma(r.data.rhoBase); document.getElementById('pipeDeltaT').value = dotToComma(r.data.deltaT); document.getElementById('pipeDeltaP').value = dotToComma(r.data.deltaP); document.getElementById('pipeDeltaRho').value = dotToComma(r.data.deltaRho); calcPipelineMass(); } };
+        window.calcPipelineMass = function() { let length = getFieldValue('pipeLength'), diam = getFieldValue('pipeDiameter'), rho0 = getFieldValue('pipeRhoBase'); let deltaT = getFieldValue('pipeDeltaT'), deltaP = getFieldValue('pipeDeltaP'), deltaRho = getFieldValue('pipeDeltaRho'); if (isNaN(length) || length <= 0 || isNaN(diam) || diam <= 0 || isNaN(rho0) || rho0 <= 0) { alert("Заполните основные поля"); return; } saveField('pipeLength', "343,0"); saveField('pipeDiameter', "800,0"); saveField('pipeRhoBase', "850,0"); saveField('pipeDeltaT', "0,0"); saveField('pipeDeltaP', "0,0"); saveField('pipeDeltaRho', "0,0"); let volumeM3 = computeVolumeM3(length, diam); let finalDensity = computeFinalDensity(rho0, deltaT, deltaP, deltaRho); let baseDensity = computeFinalDensity(rho0, 0, 0, 0); let baseMassTon = baseDensity * volumeM3 / 1000; let finalMassTon = finalDensity * volumeM3 / 1000; let deltaMass = finalMassTon - baseMassTon; let deltaPercent = (deltaMass / baseMassTon) * 100; document.getElementById('pipeMassValue').innerHTML = dotToComma(finalMassTon.toFixed(1)) + ' т'; document.getElementById('pipeVolume').innerHTML = dotToComma(volumeM3.toFixed(0)) + ' м³'; document.getElementById('pipeFinalDensity').innerHTML = dotToComma(finalDensity.toFixed(1)) + ' кг/м³'; document.getElementById('pipeBaseMass').innerHTML = dotToComma(baseMassTon.toFixed(1)) + ' т'; document.getElementById('pipeDeltaMass').innerHTML = `${deltaMass >= 0 ? '+' : ''}${dotToComma(deltaMass.toFixed(1))} т`; document.getElementById('pipeDeltaPercent').innerHTML = `${deltaPercent >= 0 ? '+' : ''}${dotToComma(deltaPercent.toFixed(2))} %`; document.getElementById('sharePipelineBtn').style.display = 'flex'; document.getElementById('pipelineResult').style.display = 'block'; lastPipeline = { length, diam, rho0, deltaT, deltaP, deltaRho, volumeM3, finalDensity, finalMassTon }; pipelineHistory.unshift({ id: Date.now(), mode: "Масса в трубопроводе", data: { length, diameter: diam, rhoBase: rho0, deltaT, deltaP, deltaRho }, mass: finalMassTon, timestamp: new Date().toLocaleString() }); if (pipelineHistory.length > 20) pipelineHistory.pop(); localStorage.setItem('pipeline_history', JSON.stringify(pipelineHistory)); renderPipelineHistory(); };
+        function buildPipelinePage() { document.getElementById('pipeline-container').innerHTML = `<div class="card"><div class="card-title">Геометрия трубы</div><div class="input-row" style="display:flex;gap:12px;"><div class="input-group" style="flex:1;"><label>Длина (км)</label><input type="text" id="pipeLength" placeholder="343,0"></div><div class="input-group" style="flex:1;"><label>Диаметр (мм)</label><input type="text" id="pipeDiameter" placeholder="800,0"></div></div></div><div class="card"><div class="card-title">Свойства нефти</div><div class="input-group"><label>Плотность ρ₀ (кг/м³)</label><input type="text" id="pipeRhoBase" placeholder="850,0"></div><div class="input-row" style="display:flex;gap:12px;"><div class="input-group" style="flex:1;"><label>ΔT (°C)</label><input type="text" id="pipeDeltaT" placeholder="0,0"></div><div class="input-group" style="flex:1;"><label>ΔP (МПа)</label><input type="text" id="pipeDeltaP" placeholder="0,0"></div></div><div class="input-group"><label>Прямое изменение Δρ (кг/м³)</label><input type="text" id="pipeDeltaRho" placeholder="0,0"></div><div class="coeff-badge">βₜ = 0,0007 1/°C | βₚ = 1x10⁻⁹ 1/Па</div></div><button class="btn btn-primary" id="calcPipelineBtn">Рассчитать массу</button><div id="pipelineResult" class="card" style="display:none;margin-top:20px;"><div class="card-title">Результаты</div><div class="mass-main-box"><div><div class="mass-value" id="pipeMassValue">0 т</div></div><div><div class="delta-mass" id="pipeDeltaMass">0 т</div><div id="pipeDeltaPercent">(0,00 %)</div></div></div><div class="detail-row"><span>Объём трубы</span><span id="pipeVolume">--</span></div><div class="detail-row"><span>Итоговая плотность</span><span id="pipeFinalDensity">--</span></div><div class="detail-row"><span>Базовая масса</span><span id="pipeBaseMass">--</span></div><button class="btn btn-share" id="sharePipelineBtn" style="display:none;">Поделиться</button></div><div class="card"><div class="card-title"><span>История</span><button class="clear-btn" onclick="clearPipelineHistory()">Очистить</button></div><div id="pipelineHistory"></div></div>`; updatePlaceholder('pipeLength', "343,0"); updatePlaceholder('pipeDiameter', "800,0"); updatePlaceholder('pipeRhoBase', "850,0"); updatePlaceholder('pipeDeltaT', "0,0"); updatePlaceholder('pipeDeltaP', "0,0"); updatePlaceholder('pipeDeltaRho', "0,0"); document.getElementById('calcPipelineBtn').addEventListener('click', calcPipelineMass); document.getElementById('sharePipelineBtn').addEventListener('click', () => { if(lastPipeline) shareText(`Масса в трубопроводе\nДлина: ${dotToComma(lastPipeline.length)} км\nДиаметр: ${dotToComma(lastPipeline.diam)} мм\nМасса: ${dotToComma(lastPipeline.finalMassTon.toFixed(1))} т`, "Масса в трубопроводе"); }); let saved = localStorage.getItem('pipeline_history'); if(saved) try { pipelineHistory = JSON.parse(saved); renderPipelineHistory(); } catch(e){} calcPipelineMass(); }
+        window.clearPipelineHistory = function() { pipelineHistory = []; localStorage.removeItem('pipeline_history'); renderPipelineHistory(); };
+
+        // ========== МОДУЛЬ 10: НЕЙТРАЛИЗАЦИЯ ==========
+        let lastNeutralizeText = '';
+        function buildNeutralizePage() { document.getElementById('neutralize-container').innerHTML = `<div class="card"><div class="card-title">Исходные данные</div><div class="input-group"><label>Объём кислоты (см³)</label><input type="number" id="acidVolume" value="600" step="any" placeholder="600"></div><div class="input-group"><label>Концентрация кислоты (%)</label><input type="number" id="acidConc" value="65" step="any" placeholder="65"></div><button class="btn btn-primary" onclick="calculateNeutralization()">Рассчитать</button></div><div class="card" id="neutralizeResultCard" style="display:none;"><div class="card-title">Результаты и инструкция</div><div class="result-box" id="neutralizeResult"></div><div class="safety-box" style="margin-top:16px;"><strong>ТЕХНИКА БЕЗОПАСНОСТИ:</strong><br>- Работать в вытяжном шкафу<br>- Защитные очки, перчатки, халат<br>- Кислоту в воду (шаг 1), соду в кислоту (шаг 3)<br>- Выделяются пары оксидов азота — не вдыхать!</div><button class="btn btn-share" id="shareNeutralize" onclick="shareNeutralizeResult()">Поделиться</button></div>`; document.getElementById('neutralizeResultCard').style.display = 'none'; }
+        function calculateNeutralization() { const volAcid = parseFloat(document.getElementById('acidVolume').value); const concAcid = parseFloat(document.getElementById('acidConc').value); if (isNaN(volAcid) || volAcid <= 0) { alert('Введите объём кислоты'); return; } if (isNaN(concAcid) || concAcid <= 0 || concAcid > 100) { alert('Введите концентрацию кислоты (1-100%)'); return; } const TARGET_CONC = 5, RATIO = 8, SODA_CONC = 5, DENSITY_65 = 1.39, DENSITY_5_ACID = 1.03, DENSITY_5_SODA = 1.05; const densityAcid = DENSITY_65 * (concAcid / 65); const massAcid = volAcid * densityAcid; const pureHNO3 = massAcid * concAcid / 100; const mass5percent = pureHNO3 / (TARGET_CONC / 100); const waterMass = mass5percent - massAcid; const vol5percent = mass5percent / DENSITY_5_ACID; const sodaVol = vol5percent / RATIO; const sodaMass5 = sodaVol * DENSITY_5_SODA; const sodaPure = sodaMass5 * SODA_CONC / 100; const sodaWater = sodaMass5 - sodaPure; const totalVol = vol5percent + sodaVol; let text = `Исходные данные: ${volAcid} см³ ${concAcid}% азотной кислоты\n\n`; text += `Шаг 1. Разбавление до ${TARGET_CONC}%\n`; text += `Плотность ${concAcid}% кислоты ~ ${densityAcid.toFixed(2)} г/см³\n`; text += `Масса исходной кислоты: ${massAcid.toFixed(0)} г\n`; text += `Чистой HNO3: ${pureHNO3.toFixed(1)} г\n`; text += `Масса ${TARGET_CONC}% раствора: ${mass5percent.toFixed(0)} г\n`; text += `Добавить воды: ${waterMass.toFixed(0)} г (${waterMass.toFixed(0)} мл)\n`; text += `КИСЛОТУ В ВОДУ, а не наоборот!\n`; text += `Объём полученной ${TARGET_CONC}% кислоты ~ ${vol5percent.toFixed(0)} мл\n\n`; text += `Шаг 2. Приготовление ${SODA_CONC}% соды\n`; text += `Требуемый объём соды (${RATIO}:1) = ${vol5percent.toFixed(0)} / ${RATIO} ~ ${sodaVol.toFixed(0)} мл\n`; text += `На ${sodaVol.toFixed(0)} мл ${SODA_CONC}% соды нужно:\n`; text += `  - Сода (Na2CO3) = ${sodaPure.toFixed(0)} г\n`; text += `  - Вода = ${sodaWater.toFixed(0)} мл\n`; text += `Смешать -> получится ~${sodaVol.toFixed(0)} мл ${SODA_CONC}% соды\n\n`; text += `Шаг 3. Смешивание\n`; text += `К ${vol5percent.toFixed(0)} мл ${TARGET_CONC}% кислоты медленно добавить ${sodaVol.toFixed(0)} мл ${SODA_CONC}% соды\n`; text += `при постоянном перемешивании.\n`; text += `Будет пена! Ёмкость минимум 15-20 л.\n`; text += `Финальный объём смеси ~ ${totalVol.toFixed(0)} мл\n\n`; text += `Шаг 4. Проверка pH\n`; text += `Через 5-10 минут проверить универсальной индикаторной бумагой (pH 0-14).\n`; text += `Целевой диапазон: 6,5-8,5\n`; text += `Если pH < 6,5 -> добавить ${SODA_CONC}% соду (по 10-20 мл)\n`; text += `Если pH > 8,5 -> добавить ${TARGET_CONC}% кислоту (по каплям)\n\n`; text += `Рекомендация: финальный pH 7-8 (слабощелочной) для безопасной утилизации.`; document.getElementById('neutralizeResult').textContent = text; document.getElementById('neutralizeResultCard').style.display = 'block'; lastNeutralizeText = text; }
+        function shareNeutralizeResult() { if (lastNeutralizeText) shareText(lastNeutralizeText, 'Нейтрализация HNO3'); }
+        window.calculateNeutralization = calculateNeutralization; window.shareNeutralizeResult = shareNeutralizeResult;
+    </script>
+</body>
+</html>
