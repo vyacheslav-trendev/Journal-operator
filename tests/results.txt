@@ -1,0 +1,29 @@
+PASS v0.2.3 schema compatibility
+PASS read-only snapshot
+PASS search
+PASS favorites backup
+PASS actual save and failure status
+PASS invalid date handling
+PASS laboratory catalog and groups
+PASS numerical validation
+PASS custom temperature
+PASS paired fractions
+PASS labels and mobile input (static)
+PASS laboratory interval including midnight
+PASS header and interval wiring (static)
+PASS single main menu
+PASS menu state wiring (static)
+PASS compact shift controls (static)
+PASS mobile CSS rules (static)
+PASS all ten builder bindings
+PASS no remote scripts
+PASS active-session auth guard (static)
+PASS PDF pagination and Cyrillic drawing (mock canvas)
+PASS operator identity and clearing (mock DOM)
+PASS unique global data controls (static)
+PASS migration
+PASS persistence
+PASS invalid backup
+PASS archive and restore
+PASS rollback
+PASS revision conflict
