@@ -1,3 +1,7 @@
+PASS equipment switching
+PASS SIKN single event and reason
+PASS sample validation
+PASS event form wiring (static)
 PASS v0.2.3 schema compatibility
 PASS read-only snapshot
 PASS search
@@ -15,6 +19,14 @@ PASS single main menu
 PASS menu state wiring (static)
 PASS compact shift controls (static)
 PASS mobile CSS rules (static)
+PASS Moscow midnight and equipment limits
+PASS Moscow form defaults (static) and report date
+PASS conditional feedback appendix including legacy records (mock PDF)
+PASS coefficient checks
+PASS SIKN start and stop
+PASS round remarks
+PASS text actions
+PASS photo appendix (mock PDF)
 PASS all ten builder bindings
 PASS no remote scripts
 PASS active-session auth guard (static)
@@ -27,3 +39,6 @@ PASS invalid backup
 PASS archive and restore
 PASS rollback
 PASS revision conflict
+PASS multiple sample qualities
+PASS equipment time omission and SIKN dialog wiring (static)
+PASS equipment report ordering without mutating journal (mock PDF)

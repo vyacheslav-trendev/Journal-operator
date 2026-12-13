@@ -38,3 +38,5 @@ button:focus-visible {outline:3px solid #5696db;outline-offset:2px;}
  .docs-table,.compare-table {overflow-wrap:anywhere;}
  .toast {max-width:calc(100vw - 24px);right:12px;bottom:120px;}
 }
+
+#switchNumberWrap[hidden]{display:none!important}
