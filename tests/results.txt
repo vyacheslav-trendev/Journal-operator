@@ -42,3 +42,6 @@ PASS revision conflict
 PASS multiple sample qualities
 PASS equipment time omission and SIKN dialog wiring (static)
 PASS equipment report ordering without mutating journal (mock PDF)
+PASS report headers and time only
+PASS clean report without changing stored entries
+PASS emergency menu disabled and mobile form layout (static)

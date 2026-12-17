@@ -337,6 +337,7 @@ function updateGlobalBackButton() {
 
 function navigateTo(module, screen, params, push = true) {
     if (module === 'journal') {
+        if (typeof params==='string' && /^(emergency_|nonconform_|gas_)/.test(params)) { screen='tiles'; params=null; }
         if (!journalState.sessionActive) { screen = 'auth'; params = null; }
         else if (screen === 'auth') { screen = 'tiles'; params = null; }
     }
@@ -501,7 +502,7 @@ let journalState = {
 let journalInitialized = false;
 
 const APP_CONFIG = {
-    objects: ["СИКН № 113", ,"СИКН № 530", "СИКН № 550", "СИКН № 570", "СИКН № 592", "СИКН № 596", "СИКН № 807", "СИКН № 1511"],
+    objects: ["СИКН № 113", "СИКН № 592", "СИКН № 1511", "СИКН № 570"],
     actionTree: [
         {
             id: 'lab', title: 'Лабораторные испытания', children: [
@@ -723,7 +724,7 @@ function showJournalTiles() {
     journalState.currentView = 'tiles';
     journalState.currentNode = null;
     persistJournal();
-    const tiles = APP_CONFIG.actionTree.filter(f=>f.id!=='feedback').concat(APP_CONFIG.actionTree.filter(f=>f.id==='feedback')).map(f => {
+    const tiles = APP_CONFIG.actionTree.filter(f=>f.id!=='feedback'&&f.id!=='emergency_root').concat(APP_CONFIG.actionTree.filter(f=>f.id==='feedback')).map(f => {
         // Специальные разделы (Замеры, Сверка) — отдельные плитки
         if (f.type === 'special') {
             if (f.id === 'tanks') return `<div class="tile" onclick="navigateTo('journal','tanks',null,true)"><div class="tile-title">${f.title}</div></div>`;
@@ -744,6 +745,7 @@ function showJournalTiles() {
 }
 
 function journalShowFolder(folderId) {
+    if (folderId.startsWith('emergency_')) { showJournalTiles(); return; }
     journalState.currentView = 'folder'; journalState.currentNode = folderId; persistJournal();
     const folder = findJournalNode(APP_CONFIG.actionTree, folderId);
     if (!folder || !folder.children) return;
@@ -760,6 +762,7 @@ function journalShowFolder(folderId) {
 }
 
 function journalOpenAction(nodeId) {
+    if (/^(emergency_|nonconform_|gas_)/.test(nodeId)) { showJournalTiles(); return; }
     journalState.currentView = 'action'; journalState.currentNode = nodeId; persistJournal();
     const node = findJournalNode(APP_CONFIG.actionTree, nodeId);
     if (!node) return;
@@ -923,7 +926,7 @@ window.journalAddEntry = async (nodeId) => {
         }
     }
 
-    if (!value) value = '—'; // если пусто, ставим прочерк для наглядности
+    // Пустое значение сохраняется без прочерка.
 
     const entry = {
         startTime: period?.startTime ?? document.getElementById('startTime')?.value ?? '',
